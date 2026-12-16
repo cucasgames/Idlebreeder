@@ -141,18 +141,20 @@ const CITIES=[
   {n:'Rota 22',min:3,max:5,c:[19,21,29,32],r:[56],tr:{n:'Rival',rival:1}},
   {n:'Rota 2',min:3,max:6,c:[16,19,10,13],r:[],tr:{n:'Caçador de Insetos Rui',t:[[10,7],[13,7]]}},
   {n:'Floresta de Viridian',min:4,max:7,c:[10,13,11,14],r:[25],tr:{n:'Caçador de Insetos Davi',t:[[11,9],[14,9],[10,9]]}}],
-  gym:{tr:[{n:'Campista Léo',t:[[50,11],[27,11]]}],leader:{n:'Líder Brock',t:[[74,12],[95,14]],iv:20},reward:{great:10,coins:1000}}},
+  gym:{tr:[{n:'Campista Léo',t:[[50,11],[27,11]]}],leader:{n:'Líder Brock',t:[[74,12],[95,14]],iv:20},reward:{great:10,coins:1000},item:'ever'}},
  {n:'Cerulean',badge:'Insígnia Cascata',routes:[
   {n:'Rota 3',min:6,max:12,c:[21,39,23,56],r:[27],tr:{n:'Jovem Caio',t:[[21,11],[19,11],[23,12]]}},
   {n:'Mt. Moon',min:8,max:12,c:[41,74,46],r:[35],tr:{n:'Recruta Rocket',t:[[19,13],[41,13],[23,14]]}},
   {n:'Rota 4',min:9,max:13,c:[19,21,23,56],r:[],tr:{n:'Rival',rival:2}},
   {n:'Rotas 24 e 25',min:10,max:15,c:[43,69,16,48],r:[63],tr:{n:'Montanhista Beto',t:[[74,16],[66,16],[95,17]]}}],
-  gym:{tr:[{n:'Nadadora Lia',t:[[116,17],[90,17]]},{n:'Pescador Zé',t:[[118,18],[60,18]]}],leader:{n:'Líder Misty',t:[[120,19],[121,22]],iv:22},reward:{ultra:5,stone:1,coins:2000}}}];
+  gym:{tr:[{n:'Nadadora Lia',t:[[116,17],[90,17]]},{n:'Pescador Zé',t:[[118,18],[60,18]]}],leader:{n:'Líder Misty',t:[[120,19],[121,22]],iv:22},reward:{ultra:5,stone:1,coins:2000},item:'knot'}}];
 const ROUTES=CITIES.flatMap((c,ci)=>c.routes.map((r,ri)=>({...r,ci,ri})));
 ROUTES.forEach((r,i)=>r.gi=i);
 const CNT={1:4,4:7,7:1};
 const BALLS=[{k:'poke',n:'Pokébola',p:20,m:1},{k:'great',n:'Grande Bola',p:60,m:1.5},{k:'ultra',n:'Ultra Bola',p:120,m:2}];
-const EGG_STEPS=20,EGG_COST=100,BASE_SHINY=4096;
+const BASE_SHINY=4096,MAXDEX=151,EGG_FEE=200,LAY_MS=5*60000,HATCH_MS=20*60000,INCUB=4,FRAG_COST=10,CATCH_HP=.3,CATCH_DIFF=.55,FLEE=.12;
+const LEGS=[{k:'zapdos',n:'Usina Abandonada',id:145,lv:50,b:2},{k:'articuno',n:'Ilhas Seafoam',id:144,lv:50,b:5},{k:'moltres',n:'Estrada Vitória',id:146,lv:50,b:8},{k:'mewtwo',n:'Caverna Cerulean',id:150,lv:70,b:9}];
+const ITEMS={ever:{n:'Pedra Eterna',d:'O filhote herda a natureza do Pai 1',p:3000},knot:{n:'Laço do Destino',d:'O filhote herda 5 IVs dos pais em vez de 3',p:40000}};
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap=n=>String(n).split('-').map(w=>w?w[0].toUpperCase()+w.slice(1):w).join(' ');
@@ -180,16 +182,16 @@ async function dex(id){
  saveC();return C.mon[id];
 }
 async function species(id){
- if(C.sp[id])return C.sp[id];
+ if(C.sp[id]&&C.sp[id].eg)return C.sp[id];
  const d=await get(API+'pokemon-species/'+id);
- C.sp[id]={cr:d.capture_rate,ch:d.evolution_chain.url,ne:d.egg_groups.some(g=>g.name==='no-eggs')};saveC();return C.sp[id];
+ C.sp[id]={cr:d.capture_rate,ch:d.evolution_chain.url,eg:d.egg_groups.map(g=>g.name),ne:d.egg_groups.some(g=>g.name==='no-eggs'),gr:d.gender_rate,leg:d.is_legendary||d.is_mythical};saveC();return C.sp[id];
 }
 const idOf=u=>+u.split('/').filter(Boolean).pop();
 async function evos(id){
- if(C.evo[id])return C.evo[id];
+ if(C.evo[id]&&C.fam&&C.fam[C.root[id]])return C.evo[id].filter(e=>e.to<=MAXDEX);
  const sp=await species(id),ch=await get(sp.ch),root=idOf(ch.chain.species.url);
- const walk=n=>{const i=idOf(n.species.url);C.root[i]=root;C.evo[i]=n.evolves_to.map(e=>{const d=e.evolution_details[0]||{};return{to:idOf(e.species.url),lvl:d.trigger&&d.trigger.name==='level-up'&&d.min_level?d.min_level:null}});n.evolves_to.forEach(walk)};
- walk(ch.chain);saveC();return C.evo[id]||[];
+ C.fam=C.fam||{};C.fam[root]=[];const walk=n=>{const i=idOf(n.species.url);C.root[i]=root;C.fam[root].push(i);C.evo[i]=n.evolves_to.map(e=>{const d=e.evolution_details[0]||{};return{to:idOf(e.species.url),lvl:d.trigger&&d.trigger.name==='level-up'&&d.min_level?d.min_level:null}});n.evolves_to.forEach(walk)};
+ walk(ch.chain);saveC();return(C.evo[id]||[]).filter(e=>e.to<=MAXDEX);
 }
 async function mv(n){
  if(C.mv[n])return C.mv[n];
@@ -209,9 +211,13 @@ const baseRolls=()=>charm()?3:1;
 async function makeMon(id,lv,o={}){
  await dex(id);await species(id);
  const rolls=o.rolls||baseRolls();
- const m={u:uid(),id,lv,xp:need(lv),iv:o.iv||Array.from({length:6},()=>rnd(0,31)),nat:o.nat??rnd(0,24),sh:Math.random()<rolls/BASE_SHINY,ot:o.ot||S.tid,otn:o.otn||S.name,mv:await pickMoves(id,lv)};
+ const m={u:uid(),id,lv,xp:need(lv),iv:o.iv||Array.from({length:6},()=>rnd(0,31)),nat:o.nat??rnd(0,24),sh:Math.random()<rolls/BASE_SHINY,ot:o.ot||S.tid,otn:o.otn||S.name,mv:await pickMoves(id,lv),g:genderOf(id)};
  m.hp=stats(m)[0];return m;
 }
+const genderOf=id=>{const gr=C.sp[id]&&C.sp[id].gr!=null?C.sp[id].gr:4;return gr<0?null:Math.random()*8<gr?'F':'M'};
+const gS=m=>m.g==='F'?'<span style="color:#e0508a">♀</span>':m.g==='M'?'<span style="color:#3d7ffd">♂</span>':'';
+const badges=()=>Object.keys(S.beat).filter(k=>k[0]==='g').length;
+const inDC=u=>S.dc&&(S.dc.a===u||S.dc.b===u);
 function stats(m){
  const b=C.mon[m.id].st,[u,d]=natMod(m.nat);
  return b.map((v,i)=>{const x=Math.floor((2*v+m.iv[i])*m.lv/100);if(!i)return x+m.lv+10;return Math.floor((x+5)*(i===u?1.1:i===d?.9:1))});
@@ -229,6 +235,7 @@ const maxLv=()=>Math.max(...S.mons.map(m=>m.lv));
 const types=t=>t.map(x=>`<span class="t" style="background:${TC[x]||'#888'}">${TPT[x]||x}</span>`).join('');
 const tierB=m=>{const[t,c]=tier(m);return`<span class="tier" style="color:${c}">${t} ${ivp(m)}%</span>`};
 const shS=m=>m.sh?'<span class="star">★</span> ':'';
+const nmG=m=>esc(name(m))+' '+gS(m);
 
 /* ---------- motor de batalha ---------- */
 const dmgBase=(L,P,A,D)=>Math.floor(Math.floor(Math.floor(2*L/5+2)*P*A/D)/50)+2;
@@ -293,36 +300,38 @@ async function gainXp(m,x){
 }
 function wantCatch(){
  if(!wild||!ballCount())return false;
+ if(wild.sh||wild.leg)return true;
  const f=S.filter;
- if(wild.sh)return f.shiny!==false;
  if(!f.on)return false;
  if(f.todos)return true;
  return(f.novos&&!S.caught[wild.id])||(f.iv>0&&ivp(wild)>=f.iv)||(f.raros&&ROUTES[S.route].r.includes(wild.id))||(f.nat>=0&&wild.nat===f.nat);
 }
-function chooseBall(sh){
+function chooseBall(best){
  const have=BALLS.filter(b=>S.balls[b.k]>0);if(!have.length)return null;
- if(sh)return have[have.length-1];
+ if(best)return have[have.length-1];
  return have.find(b=>b.k===S.ball)||have[0];
 }
 const filtTxt=()=>{const f=S.filter;if(!f.on)return'Filtro: só shinies';if(f.todos)return'Filtro: todos';const p=[];if(f.novos)p.push('novos');if(f.iv>0)p.push('IV '+f.iv+'%+');if(f.raros)p.push('raros');if(f.nat>=0)p.push(NAT[f.nat]);return'Filtro: '+(p.join(', ')||'só shinies')};
 async function tick(){
  if(busy||!S||!S.mons.length)return;busy=true;
  try{
+  await dayCare();
   if(resting){team().forEach(m=>{const mx=stats(m)[0];m.hp=Math.min(mx,m.hp+Math.ceil(mx*.15))});
    if(team().every(m=>m.hp>=stats(m)[0])){resting=false;say('Time recuperado! De volta à rota.')}draw();return}
   if(!wild){await spawn();draw();return}
   const L=lead();
-  if(!L){resting=true;wild=null;say('Seu time desmaiou… descansando no Centro Pokémon.');draw();return}
+  if(!L){resting=true;const lg=wild.leg;wild=null;say(lg?'Seu time caiu e o lendário foi embora… Junte fragmentos e tente de novo.':'Seu time desmaiou… descansando no Centro Pokémon.');save();draw();return}
   const want=wantCatch();
-  if(want&&wild.hp/wild.max<.5){await throwBall();draw();return}
+  if(want&&wild.hp/wild.max<=CATCH_HP){await throwBall();draw();return}
   const h=attack(L,wild,Math.random);wild.hp=Math.max(want?1:0,wild.hp-h.dmg);shake('w');
   if(wild.hp<=0){
-   const x=Math.floor(C.mon[wild.id].b*wild.lv/7),c=5+wild.lv*2;
-   S.coins+=c;say(`${name(L)} venceu ${name(wild)}! +${c}₽ +${x} XP`);
+   const x=Math.floor(C.mon[wild.id].b*wild.lv/7),c=5+wild.lv*2,fr=Math.random()<.03;
+   S.coins+=c;if(fr)S.frag=(S.frag||0)+1;
+   say(`${name(L)} venceu ${name(wild)}! +${c}₽ +${x} XP${fr?' · achou um Fragmento Lendário!':''}`);
    await gainXp(L,x);for(const m of team())if(m!==L)await gainXp(m,Math.floor(x*.3));
-   await stepEggs();wild=null;draw();save();return;
+   wild=null;draw();save();return;
   }
-  if(wild.sh&&!ballCount())say(`✨ ${name(wild)} shiny! Sem Pokébolas — compre na loja rápido!`);
+  if((wild.sh||wild.leg)&&!ballCount())say(`${wild.sh?'✨ ':''}${name(wild)}! Sem Pokébolas — compre na loja rápido!`);
   const r=attack(wild,L,Math.random);L.hp=Math.max(0,L.hp-r.dmg);shake('p');
   say(L.hp<=0?`${name(L)} desmaiou!`:`${name(L)} usou ${cap(h.mv)}.${effTxt(h)}`);
   draw();
@@ -330,43 +339,72 @@ async function tick(){
  finally{busy=false}
 }
 async function throwBall(){
- if(!wild)return;const b=chooseBall(wild.sh);if(!b)return say('Sem Pokébolas! Compre na loja.');
+ if(!wild)return;const b=chooseBall(wild.sh||wild.leg);if(!b)return say('Sem Pokébolas! Compre na loja.');
  S.balls[b.k]--;const cr=C.sp[wild.id].cr;
- const p=Math.min(1,((3*wild.max-2*wild.hp)*cr*b.m)/(3*wild.max)/255);
- if(Math.random()<Math.max(p,.02)){
-  const m={...wild};delete m.max;m.hp=stats(m)[0];m.ot=S.tid;m.otn=S.name;
+ const p=Math.min(1,((3*wild.max-2*wild.hp)*cr*b.m)/(3*wild.max)/255*CATCH_DIFF);
+ const nm=name(wild);
+ if(Math.random()<Math.max(p,.01)){
+  const m={...wild};delete m.max;delete m.leg;m.hp=stats(m)[0];m.ot=S.tid;m.otn=S.name;
   S.mons.push(m);if(S.team.length<6)S.team.push(m.u);S.caught[m.id]=1;
   if(m.sh)S.shinies=(S.shinies||0)+1;
-  say(`Pegou! ${m.sh?'✨ ':''}${name(m)} (IV ${ivp(m)}%, ${NAT[m.nat]}) ${S.team.includes(m.u)?'entrou no time':'foi pra caixa'}.`);wild=null;save();
+  const lg=LEGS.find(L=>L.id===m.id);if(lg){S.caughtLeg=S.caughtLeg||{};S.caughtLeg[lg.k]=1}
+  say(`Pegou! ${m.sh?'✨ ':''}${nm} (IV ${ivp(m)}%, ${NAT[m.nat]}) ${S.team.includes(m.u)?'entrou no time':'foi pra caixa'}.`);wild=null;save();
   if(charm()&&!S.charmMsg){S.charmMsg=1;modal(`<h2>Shiny Charm de Kanto!</h2><p>Você completou a Pokédex de Kanto. Sua chance de shiny agora é 3/4096 em tudo.</p><button onclick="closeM()">Incrível!</button>`)}
- }else say(`${b.n}… ${name(wild)} escapou!`);
+ }else if(!wild.leg&&!wild.sh&&Math.random()<FLEE){say(`${b.n}… ${nm} escapou e fugiu!`);wild=null}
+ else say(`${b.n}… ${nm} escapou!`);
+}
+async function enterLeg(i){
+ const L=LEGS[i];if(!L||badges()<L.b||(S.frag||0)<FRAG_COST||S.caughtLeg&&S.caughtLeg[L.k])return;
+ while(busy)await new Promise(r=>setTimeout(r,120));busy=true;
+ try{S.frag-=FRAG_COST;wild=await makeMon(L.id,L.lv);wild.max=wild.hp;wild.leg=1;S.seen[L.id]=1;
+  say(`${wild.sh?'✨ SHINY ✨ ':''}${name(wild)} apareceu em ${L.n}! Sem fuga: é agora ou nunca.`);save();draw()}
+ catch(e){S.frag+=FRAG_COST;say('Sem conexão com a PokéAPI.')}finally{busy=false}
 }
 
 /* ---------- creche ---------- */
 async function canBreed(a,b){
  if(!a||!b||a.u===b.u)return'Escolha dois Pokémon diferentes.';
- await evos(a.id);await evos(b.id);
- if(C.sp[a.id].ne||C.sp[b.id].ne)return'Esse Pokémon não pode ter ovos.';
- if(a.id===132&&b.id===132)return'Dois Ditto não geram ovo.';
- if(a.id!==132&&b.id!==132&&C.root[a.id]!==C.root[b.id])return'Na versão teste, os pais precisam ser da mesma família (ou um Ditto).';
+ await species(a.id);await species(b.id);
+ const A=C.sp[a.id],B=C.sp[b.id];
+ if(A.ne||B.ne)return`${A.ne?name(a):name(b)} não pode ter ovos.`;
+ const da=a.id===132,db=b.id===132;
+ if(da&&db)return'Dois Ditto não geram ovo.';
+ if(da||db)return'';
+ if(!a.g||!b.g)return'Pokémon sem sexo só cruza com Ditto.';
+ if(a.g===b.g)return'Precisa de um macho e uma fêmea (ou um Ditto).';
+ if(!A.eg.some(g=>B.eg.includes(g)))return'Esses dois não são do mesmo grupo de ovo.';
  return'';
 }
-async function breed(a,b){
- const base=a.id===132?b:a,sp=C.root[base.id]||base.id,src=[a,b];
- const iv=Array.from({length:6},()=>rnd(0,31));
- [0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,3).forEach(k=>{iv[k]=src[rnd(0,1)].iv[k]});
+async function makeEgg(a,b,at){
+ const mom=a.id===132?b:b.id===132?a:(a.g==='F'?a:b);
+ await evos(mom.id);const fam=(C.fam&&C.fam[C.root[mom.id]])||[mom.id];
+ let sp=fam.find(i=>i<=MAXDEX)||mom.id;
+ if(sp===29||sp===32)sp=Math.random()<.5?29:32;
+ const iv=Array.from({length:6},()=>rnd(0,31)),k=S.items.knot?5:3,src=[a,b];
+ [0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,k).forEach(j=>{iv[j]=src[rnd(0,1)].iv[j]});
  const masuda=a.ot!==b.ot;
- S.eggs.push({sp,iv,nat:rnd(0,24),rolls:baseRolls()+(masuda?5:0),masuda,steps:EGG_STEPS,par:[name(a),name(b)]});
+ return{sp,iv,nat:S.items.ever?a.nat:rnd(0,24),rolls:baseRolls()+(masuda?5:0),masuda,ready:at+HATCH_MS,par:[name(a),name(b)]};
 }
-async function stepEggs(){
- for(const e of S.eggs)e.steps--;
- const done=S.eggs.filter(e=>e.steps<=0);S.eggs=S.eggs.filter(e=>e.steps>0);
+async function dayCare(){
+ const now=Date.now(),dc=S.dc;
+ if(dc&&dc.a&&dc.b){const a=byU(dc.a),b=byU(dc.b);
+  if(a&&b&&!(await canBreed(a,b))){
+   let guard=0;
+   while(dc.next<=now&&S.eggs.length<INCUB&&S.coins>=EGG_FEE&&guard++<20){
+    S.coins-=EGG_FEE;S.eggs.push(await makeEgg(a,b,dc.next));dc.next+=LAY_MS;say(`A creche tem um ovo novo de ${name(a)} e ${name(b)}! (−${EGG_FEE}₽)`);
+   }
+   if(dc.next<=now)dc.next=now+15000;
+  }}
+ const done=S.eggs.filter(e=>e.ready<=now);if(!done.length)return;
+ S.eggs=S.eggs.filter(e=>e.ready>now);
  for(const e of done){
   const m=await makeMon(e.sp,1,{iv:e.iv,nat:e.nat,rolls:e.rolls});
   S.mons.push(m);if(S.team.length<6)S.team.push(m.u);S.caught[m.id]=1;if(m.sh)S.shinies=(S.shinies||0)+1;
   say(`O ovo chocou! ${m.sh?'✨ SHINY ✨ ':''}${name(m)} com IV ${ivp(m)}%.`);
  }
+ save();
 }
+const mmss=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return m+':'+String(s).padStart(2,'0')};
 
 /* ---------- offline ---------- */
 function offline(){
@@ -374,9 +412,8 @@ function offline(){
  const r=ROUTES[S.route],lv=(r.min+r.max)/2,k=Math.floor(el/8);
  const c=Math.floor(k*(5+lv*2)/2),x=Math.floor(k*60*lv/7/2),L=team()[0];
  S.coins+=c;if(L){L.xp+=x;while(L.xp>=need(L.lv+1)&&L.lv<100)L.lv++;L.hp=stats(L)[0]}
- const st=Math.min(k,EGG_STEPS);S.eggs.forEach(e=>e.steps=Math.max(1,e.steps-st));
  const h=Math.floor(el/3600),mi=Math.floor(el%3600/60);
- modal(`<h2>Bem-vindo de volta!</h2><p>Você ficou fora ${h?h+'h ':''}${mi}min treinando em ${r.n}:</p><p><b>+${c}₽</b> e <b>+${x} XP</b> para ${L?esc(name(L)):'seu líder'}.${S.eggs.length?' Seus ovos estão quase chocando.':''}</p><button onclick="closeM()">Bora!</button>`);
+ modal(`<h2>Bem-vindo de volta!</h2><p>Você ficou fora ${h?h+'h ':''}${mi}min treinando em ${r.n}:</p><p><b>+${c}₽</b> e <b>+${x} XP</b> para ${L?esc(name(L)):'seu líder'}.${S.dc&&S.dc.a?' A creche e a incubadora continuaram trabalhando.':''}</p><button onclick="closeM()">Bora!</button>`);
 }
 
 /* ---------- jornada ---------- */
@@ -420,9 +457,9 @@ async function fightGym(ci){
   if(res.win===1){S.beat['g'+ci]=n+1;const rw=g.reward,mult=n+1;S.coins+=rw.coins*mult;
    if(!n){if(rw.great)S.balls.great+=rw.great;if(rw.ultra)S.balls.ultra+=rw.ultra;if(rw.stone)S.stones+=rw.stone;
     say(`${CITIES[ci].badge} conquistada! +${rw.coins}₽${rw.great?' +'+rw.great+' Grande Bolas':''}${rw.ultra?' +'+rw.ultra+' Ultra Bolas':''}${rw.stone?' +1 Pedra':''}`)}
-   else say(`Revanche vencida! +${rw.coins*mult}₽`)}
+   else{const it=n===1?g.item:null;if(it&&!S.items[it]){S.items[it]=1;say(`Revanche vencida! +${rw.coins*mult}₽ e ganhou ${ITEMS[it].n}!`)}else say(`Revanche vencida! +${rw.coins*mult}₽`)}}
   else say(`O ginásio de ${CITIES[ci].n} venceu. Treine e volte!`);
-  save();routes();replay(res,CITIES[ci].n,'Ginásio de '+CITIES[ci].n+(n?' · revanche '+n:''));draw();
+  save();if(res.win===1)shell();routes();replay(res,CITIES[ci].n,'Ginásio de '+CITIES[ci].n+(n?' · revanche '+n:''));draw();
  }catch(e){say('Sem conexão com a PokéAPI.')}finally{busy=false}
 }
 let fetching=false;
@@ -445,6 +482,7 @@ function journey(){
    <div class="row"><button data-gym="${ci}">${gb?'Revanche '+gb:'Entrar no ginásio'}</button></div></div>`;
   h+=`</div>`;
  });
+ if(badges()>=1){const fr=S.frag||0;h+=`<div class="card"><h3>Lendários</h3><p class="muted">Fragmentos Lendários caem às vezes ao vencer nas rotas. Você tem <b>${fr}</b>. Cada entrada custa ${FRAG_COST}: uma luta só, sem fuga, e o time precisa aguentar até a captura.</p>${LEGS.map((L,i)=>{const got=S.caughtLeg&&S.caughtLeg[L.k],ok=badges()>=L.b;return`<div class="rt"><b>${esc(L.n)}</b> <span class="muted">${ok?(C.mon[L.id]?esc(cap(C.mon[L.id].n)):'???')+' · Nv '+L.lv:'precisa de '+L.b+' insígnias'}</span>${got?'<div class="ok">✓ Capturado</div>':ok?`<div class="row"><button data-leg="${i}" ${fr<FRAG_COST||wild&&wild.leg?'disabled':''}>Entrar (${FRAG_COST} fragmentos)</button></div>`:''}</div>`}).join('')}</div>`;ids.push(...LEGS.filter(L=>badges()>=L.b).map(L=>L.id))}
  if(beat('g'+(CITIES.length-1)))h+=`<div class="card"><b>Fim da versão teste!</b><p class="muted">As próximas cidades chegam na próxima versão. Até lá: revanches nos ginásios (cada uma +10 níveis), caça de shiny e IV perfeito na creche.</p></div>`;
  prefetch(ids);
  return`<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio.</p>`+h;
@@ -473,11 +511,11 @@ function draw(){
  scene();
  const cb=$('catch');if(cb){const bb=wild&&chooseBall(wild.sh);cb.disabled=!bb;cb.innerHTML=`<span class="ball ${bb?bb.k:''}"></span>Lançar ${bb?bb.n:'Pokébola'}`}
  ballBar();
- if(['time','caixa','creche','jornada'].includes(tab)){const h=tabHtml(),tc=$('tabc');if(tc&&tc._h!==h){tc._h=h;tc.innerHTML=h}}
+ if(['time','caixa','creche','jornada'].includes(tab)){const tc=$('tabc'),ae=document.activeElement;if(tc&&!(ae&&tc.contains(ae)&&/SELECT|INPUT|TEXTAREA/.test(ae.tagName))){const h=tabHtml();if(tc._h!==h){tc._h=h;tc.innerHTML=h}}}
  if(tab==='loja')$('tabc').querySelectorAll('[data-buy]').forEach(b=>b.disabled=S.coins<+b.dataset.p);
 }
 function monCard(m,o={}){
- return`<button class="mon ${m.sh?'sh':''} ${o.lead?'lead':''} ${o.sel?'sel':''}" data-${o.act||'u'}="${esc(m.u)}">${o.ord?`<span class="ord">${o.ord}</span>`:''}<img src="${esc(spr(m))}" alt=""><b>${shS(m)}${esc(name(m))}</b><small>Nv ${m.lv} · PdP ${pdp(m)}${o.lead?' · líder':''}</small>${tierB(m)}</button>`;
+ return`<button class="mon ${m.sh?'sh':''} ${o.lead?'lead':''} ${o.sel?'sel':''}" data-${o.act||'u'}="${esc(m.u)}">${o.ord?`<span class="ord">${o.ord}</span>`:''}<img src="${esc(spr(m))}" alt=""><b>${shS(m)}${nmG(m)}</b><small>Nv ${m.lv} · PdP ${pdp(m)}${o.lead?' · líder':''}${inDC(m.u)?' · na creche':''}</small>${tierB(m)}</button>`;
 }
 const sortMons=l=>[...l].sort((a,b)=>pdp(b)-pdp(a));
 function tabHtml(){
@@ -485,13 +523,21 @@ function tabHtml(){
  if(tab==='time')return`<p class="muted">Toque num Pokémon pra ver IVs, natureza e golpes. Máx. 6 no time.</p><div class="grid">${team().map((m,i)=>monCard(m,{lead:i===0})).join('')}</div>`;
  if(tab==='caixa'){const b=sortMons(S.mons.filter(m=>!S.team.includes(m.u)));return`<p class="muted">${S.mons.length} Pokémon · ${S.shinies||0} shiny · ordenado por PdP</p>`+(b.length?`<div class="grid">${b.map(m=>monCard(m)).join('')}</div>`:`<div class="card">A caixa está vazia. Capturas com o time cheio vêm pra cá.</div>`)}
  if(tab==='creche'){
-  const opts=sortMons(S.mons).map(m=>`<option value="${esc(m.u)}">${m.sh?'★ ':''}${esc(name(m))} Nv ${m.lv} · IV ${ivp(m)}% · ${esc(m.otn||'?')}</option>`).join('');
-  return`<div class="card"><h3>Creche</h3><p class="muted">Dois pais da mesma família (ou um Ditto) geram um ovo. O filhote herda 3 IVs dos pais. Se os pais forem de treinadores diferentes (um recebido em troca), vale o <b>Método Masuda</b>: chance de shiny ×6. Os pais continuam com você.</p>
-  <label class="muted" for="pa">Pai 1</label><select id="pa">${opts}</select><label class="muted" for="pb">Pai 2</label><select id="pb">${opts}</select>
-  <div class="row"><button id="brd" ${S.coins<EGG_COST||S.eggs.length>=4?'disabled':''}>Gerar ovo (${EGG_COST}₽)</button></div><p class="muted">Ovos choca após ${EGG_STEPS} vitórias. Máx. 4 ovos.</p></div>`+
-  (S.eggs.length?S.eggs.map(e=>`<div class="card egg"><div class="e"></div><div style="flex:1"><b>Ovo de ${esc(e.par.join(' + '))}</b><div class="muted">${e.masuda?'Masuda ativo · chance '+e.rolls+'/4096':'Chance shiny '+e.rolls+'/4096'}</div><div class="bar xp"><i style="width:${Math.round((EGG_STEPS-e.steps)/EGG_STEPS*100)}%"></i></div></div></div>`).join(''):'');
+  if(badges()<1)return`<div class="card">A creche abre depois da Insígnia Pedra (Brock).</div>`;
+  const dc=S.dc||{},a=byU(dc.a),b=byU(dc.b),now=Date.now();
+  const slot=(m,k)=>m?`<div class="mon ${m.sh?'sh':''}"><img src="${esc(spr(m))}" alt=""><b>${shS(m)}${nmG(m)}</b><small>Nv ${m.lv} · IV ${ivp(m)}% · ${NAT[m.nat]}</small><button class="sec" data-dcout="${k}" style="margin-top:6px;width:100%">Retirar</button></div>`:`<div class="mon"><p class="muted" style="margin:28px 0">Vazio</p></div>`;
+  const free=sortMons(S.mons.filter(m=>!inDC(m.u))).map(m=>`<option value="${esc(m.u)}">${m.sh?'★ ':''}${esc(name(m))} ${m.g==='F'?'♀':m.g==='M'?'♂':''} Nv ${m.lv} · IV ${ivp(m)}%</option>`).join('');
+  let st='Coloque um macho e uma fêmea do mesmo grupo de ovo, ou qualquer um com um Ditto.';
+  if(a&&b)st=dc.err?dc.err:S.eggs.length>=INCUB?'Incubadora cheia: o próximo ovo espera vaga.':S.coins<EGG_FEE?`Faltam moedas: cada ovo custa ${EGG_FEE}₽.`:`Próximo ovo em ${mmss(dc.next-now)}${a.ot!==b.ot?' · Masuda ativo ✨':''}`;
+  return`<div class="card"><h3>Creche</h3><p class="muted">Deixe dois Pokémon aqui e a cada ${LAY_MS/60000} min sai um ovo (${EGG_FEE}₽ cada). O filhote herda ${S.items.knot?5:3} IVs dos pais${S.items.ever?' e a natureza do Pai 1':''}. Pais de treinadores diferentes ativam o Método Masuda (shiny ×6). Quem está na creche não batalha.</p>
+  <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">${slot(a,'a')}${slot(b,'b')}</div>
+  ${!a||!b?`<label class="muted" for="dcSel" style="display:block;margin-top:12px">Escolher Pokémon pra creche</label><select id="dcSel">${free}</select><div class="row"><button id="dcIn">Deixar na creche</button></div>`:''}
+  <p class="msg" style="font-size:15px">${esc(st)}</p></div>
+  <div class="card"><h3>Incubadora (${S.eggs.length}/${INCUB})</h3><p class="muted">Cada ovo leva ${HATCH_MS/60000} minutos pra chocar, mesmo com o jogo fechado.</p>`+
+  (S.eggs.length?S.eggs.map(e=>`<div class="egg" style="margin-top:10px"><div class="e"></div><div style="flex:1"><b>Ovo de ${esc(e.par.join(' + '))}</b><div class="muted">Choca em ${mmss(e.ready-now)}${e.masuda?' · Masuda '+e.rolls+'/4096':''}</div><div class="bar xp"><i style="width:${Math.min(100,Math.round((1-(e.ready-now)/HATCH_MS)*100))}%"></i></div></div></div>`).join(''):'<p class="muted">Nenhum ovo ainda.</p>')+`</div>`;
  }
  if(tab==='pvp'){
+  if(badges()<2)return`<div class="card">O PvP abre depois da Insígnia Cascata (Misty).</div>`;
   const mine=S.def.map(byU).filter(Boolean);
   let h=`<div class="card"><h3>Seu time de PvP (${mine.length}/6)</h3><p class="muted">Recorde: ${S.pvp.w}V · ${S.pvp.l}D</p>${mine.length?`<div class="grid">${mine.map(m=>monCard(m,{act:'none'})).join('')}</div>`:''}
   <div class="row"><button class="sec" id="pvpEdit">Escolher os 6</button><button id="defExp" ${mine.length<4?'disabled':''}>Gerar código de defesa</button></div>
@@ -505,9 +551,12 @@ function tabHtml(){
   return h;
  }
  if(tab==='loja')return BALLS.map(b=>`<div class="card shop"><div><span class="ball ${b.k}"></span><div><b>${b.n}</b><div class="muted">Você tem ${S.balls[b.k]} · chance ×${b.m}</div></div></div><button data-buy="${b.k}" data-p="${b.p}" ${S.coins<b.p?'disabled':''}>${b.p}₽</button></div>`).join('')+
-  `<div class="card shop"><div><b>Pedra da Evolução</b><div class="muted">Você tem ${S.stones} · pra quem não evolui por nível</div></div><button data-buy="stone" data-p="500" ${S.coins<500?'disabled':''}>500₽</button></div>`;
+  `<div class="card shop"><div><b>Pedra da Evolução</b><div class="muted">Você tem ${S.stones} · pra quem não evolui por nível</div></div><button data-buy="stone" data-p="500" ${S.coins<500?'disabled':''}>500₽</button></div>`+
+  Object.entries(ITEMS).map(([k,it])=>`<div class="card shop"><div><div><b>${it.n}</b><div class="muted">${it.d} · ${S.items[k]?'você já tem':'item permanente da creche'}</div></div></div>${S.items[k]?'<span class="ok">✓</span>':`<button data-buy="${k}" data-p="${it.p}" ${S.coins<it.p||badges()<1?'disabled':''}>${it.p}₽</button>`}</div>`).join('')+
+  `<div class="card shop"><div><div><b>Fragmentos Lendários: ${S.frag||0}</b><div class="muted">Caem às vezes ao vencer nas rotas. ${FRAG_COST} abrem a entrada de um lendário.</div></div></div></div>`;
+ if(tab==='trocas'&&badges()<2)return`<div class="card">As trocas abrem depois da Insígnia Cascata (Misty). O backup já fica aqui:</div><div class="card"><h3>Backup</h3><textarea id="tin" placeholder="Cole um backup"></textarea><textarea id="tout" readonly></textarea><div class="row"><button class="sec" id="bexp">Gerar backup</button><button class="sec" id="bimp">Restaurar</button></div></div>`;
  if(tab==='trocas')return`<div class="card"><h3>Trocar com amigos</h3><p class="muted">Gere o código de um Pokémon e mande pro amigo. Ao gerar, ele sai da sua coleção. Pokémon recebidos guardam o treinador original, e servem pro Método Masuda.</p>
-  <select id="tsel">${sortMons(S.mons).map(m=>`<option value="${esc(m.u)}">${m.sh?'★ ':''}${esc(name(m))} Nv ${m.lv} · IV ${ivp(m)}%</option>`).join('')}</select>
+  <select id="tsel">${sortMons(S.mons.filter(m=>!inDC(m.u))).map(m=>`<option value="${esc(m.u)}">${m.sh?'★ ':''}${esc(name(m))} Nv ${m.lv} · IV ${ivp(m)}%</option>`).join('')}</select>
   <div class="row"><button id="texp">Gerar código</button></div><textarea id="tout" readonly placeholder="O código aparece aqui"></textarea><div class="row"><button class="sec" data-copy="tout">Copiar</button></div></div>
   <div class="card"><h3>Receber</h3><textarea id="tin" placeholder="Cole o código do amigo, ou um backup"></textarea><div class="row"><button id="timp">Receber Pokémon</button></div></div>
   <div class="card"><h3>Backup</h3><p class="muted">Salva o jogo inteiro num código, pra trocar de aparelho.</p><div class="row"><button class="sec" id="bexp">Gerar backup</button><button class="sec" id="bimp">Restaurar do campo acima</button></div></div>`;
@@ -519,7 +568,7 @@ function shell(){
  <div class="act"><button id="catch">Lançar</button><button class="sec" id="filt"></button></div>
  <div class="balls" id="ballbar"></div>
  <div class="routes" id="routes"></div>
- <div class="tabs">${TABS.map(([k,n])=>`<button data-tab="${k}" class="sec ${k===tab?'on':''}">${n}</button>`).join('')}</div>
+ <div class="tabs">${TABS.filter(([k])=>!(k==='creche'&&badges()<1)&&!((k==='pvp'||k==='trocas')&&badges()<2)).map(([k,n])=>`<button data-tab="${k}" class="sec ${k===tab?'on':''}">${n}</button>`).join('')}</div>
  <div id="tabc"></div>`;
  routes();autoBtn();$('tabc').innerHTML=tabHtml();draw();
 }
@@ -527,8 +576,7 @@ function ballBar(){const e=$('ballbar');if(!e)return;const h=BALLS.map(b=>`<butt
 function autoBtn(){const e=$('filt');if(e)e.textContent=filtTxt()}
 function filterModal(){
  const f=S.filter,o=(id,lab,sub,ck)=>`<label class="opt" for="${id}"><input type="checkbox" id="${id}" ${ck?'checked':''}><span><b>${lab}</b><small>${sub}</small></span></label>`;
- modal(`<h2>Filtro de captura</h2><p class="muted">O time enfraquece sem derrubar o Pokémon que você quer, e lança a bola escolhida abaixo da metade do HP.</p>
- ${o('fSh','Shinies sempre','Usa sempre a melhor bola que você tiver',f.shiny!==false)}
+ modal(`<h2>Filtro de captura</h2><p class="muted">Shinies e lendários são sempre capturados com a melhor bola. Pro resto, o time enfraquece sem derrubar e lança a bola escolhida com o HP abaixo de 30%.</p>
  ${o('fOn','Captura automática','Desligado: só shinies',f.on)}
  ${o('fNovos','Espécies novas','Que ainda não estão na sua Pokédex',f.novos)}
  ${o('fRaros','Raros da rota','Os marcados com estrela, mesmo repetidos',f.raros)}
@@ -537,7 +585,7 @@ function filterModal(){
  <label class="opt" for="fNat" style="display:block"><b>Natureza específica</b><select id="fNat" style="margin-top:6px"><option value="-1">Qualquer</option>${NAT.map((n,i)=>`<option value="${i}" ${f.nat===i?'selected':''}>${n}${natMod(i)[0]?` (+${SL[natMod(i)[0]]}, −${SL[natMod(i)[1]]})`:''}</option>`).join('')}</select></label>
  <div class="row"><button id="fOk">Salvar</button><button class="sec" onclick="closeM()">Cancelar</button></div>`);
  $('fIv').oninput=e=>{$('fIvV').textContent=+e.target.value?e.target.value+'%':'desligado'};
- $('fOk').onclick=()=>{S.filter={shiny:$('fSh').checked,on:$('fOn').checked,novos:$('fNovos').checked,raros:$('fRaros').checked,todos:$('fTodos').checked,iv:+$('fIv').value,nat:+$('fNat').value};save();autoBtn();closeM();say(filtTxt())};
+ $('fOk').onclick=()=>{S.filter={on:$('fOn').checked,novos:$('fNovos').checked,raros:$('fRaros').checked,todos:$('fTodos').checked,iv:+$('fIv').value,nat:+$('fNat').value};save();autoBtn();closeM();say(filtTxt())};
 }
 function routes(){const e=$('routes');if(!e)return;let shown=false;e.innerHTML=ROUTES.map((r,i)=>{const ok=unlocked(i);if(!ok&&shown)return'';if(!ok)shown=true;return`<button class="sec ${i===S.route?'on':''}" data-r="${i}" ${ok?'':'disabled'}>${ok?'':'🔒 '}${r.n} · ${r.min}-${r.max}</button>`}).join('')}
 function modal(h){$('modal').innerHTML=`<div class="ov" id="ov"><div class="dlg">${h}</div></div>`}
@@ -547,14 +595,14 @@ async function detail(u){
  const m=byU(u);if(!m)return;const d=C.mon[m.id],st=stats(m),ev=await evos(m.id).catch(()=>[]);
  for(const n of m.mv)await mv(n).catch(()=>{});
  const inT=S.team.includes(u),stone=ev.find(e=>!e.lvl),lvE=ev.find(e=>e.lvl),[nu,nd]=natMod(m.nat);
- modal(`<img class="big" src="${esc(spr(m))}" alt=""><h2 style="text-align:center">${shS(m)}${esc(name(m))}</h2>
+ modal(`<img class="big" src="${esc(spr(m))}" alt=""><h2 style="text-align:center">${shS(m)}${nmG(m)}</h2>
  <p style="text-align:center;margin:4px 0">Nv ${m.lv} · PdP <b>${pdp(m)}</b><br>${types(d.t)} ${tierB(m)}</p>
  <p class="muted" style="text-align:center;margin:0">Natureza ${NAT[m.nat]}${nu?` (+${SL[nu]}, −${SL[nd]})`:' (neutra)'} · Treinador ${esc(m.otn||'?')}${m.ot!==S.tid?' (recebido)':''}</p>
  <div class="stats"><span></span><span class="muted">Valor</span><span class="muted">IV</span><span></span>${st.map((v,i)=>`<span class="${i===nu?'up':i===nd?'dn':''}">${SL[i]}</span><b>${v}</b><div class="bar"><i style="width:${m.iv[i]/31*100}%;background:${m.iv[i]===31?'var(--gold)':'var(--blue)'}"></i></div><span>${m.iv[i]}/31</span>`).join('')}</div>
  <div class="moves">${m.mv.map(n=>{const x=C.mv[n]||{};return`<div><b>${esc(cap(n))}</b><br>${types([x.t||'normal'])} <span class="muted">Poder ${x.p||'?'}</span></div>`}).join('')}</div>
  <p class="muted">${lvE?`Evolui no nível ${lvE.lvl}.`:stone?'Evolui com Pedra da Evolução.':'Não evolui mais.'}</p>
  <div class="row">${inT&&S.team[0]!==u?`<button data-a="lead">Tornar líder</button>`:''}
- ${inT?(S.team.length>1?`<button class="sec" data-a="out">Mandar pra caixa</button>`:''):(S.team.length<6?`<button data-a="in">Colocar no time</button>`:'<span class="muted">Time cheio (6)</span>')}
+ ${inDC(u)?'<span class="muted">Está na creche</span>':inT?(S.team.length>1?`<button class="sec" data-a="out">Mandar pra caixa</button>`:''):(S.team.length<6?`<button data-a="in">Colocar no time</button>`:'<span class="muted">Time cheio (6)</span>')}
  ${stone?`<button data-a="stone" ${S.stones?'':'disabled'}>Usar pedra (${S.stones})</button>`:''}
  <button class="sec" onclick="closeM()">Fechar</button></div>`);
  $('ov').onclick=async e=>{if(e.target.id==='ov')return closeM();const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
@@ -566,7 +614,7 @@ async function detail(u){
 }
 function pvpPicker(){
  let sel=[...S.def];
- const render=()=>modal(`<h2>Time de PvP</h2><p class="muted">Escolha até 6 (${sel.length}/6). Eles não precisam estar no time da rota.</p><div class="grid">${sortMons(S.mons).map(m=>monCard(m,{act:'ps',sel:sel.includes(m.u)})).join('')}</div><div class="row"><button id="psOk">Salvar</button><button class="sec" onclick="closeM()">Cancelar</button></div>`);
+ const render=()=>modal(`<h2>Time de PvP</h2><p class="muted">Escolha até 6 (${sel.length}/6). Eles não precisam estar no time da rota.</p><div class="grid">${sortMons(S.mons.filter(m=>!inDC(m.u))).map(m=>monCard(m,{act:'ps',sel:sel.includes(m.u)})).join('')}</div><div class="row"><button id="psOk">Salvar</button><button class="sec" onclick="closeM()">Cancelar</button></div>`);
  render();
  $('modal').onclick=e=>{const b=e.target.closest('[data-ps]');
   if(b){const u=b.dataset.ps;sel=sel.includes(u)?sel.filter(x=>x!==u):sel.length<6?[...sel,u]:sel;render();return}
@@ -577,12 +625,12 @@ function pvpPicker(){
 /* ---------- códigos ---------- */
 const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
-const strip=m=>({u:m.u,id:m.id,lv:m.lv,xp:m.xp,iv:m.iv,nat:m.nat,sh:m.sh,ot:m.ot,otn:m.otn,mv:m.mv});
+const strip=m=>({u:m.u,id:m.id,lv:m.lv,xp:m.xp,iv:m.iv,nat:m.nat,sh:m.sh,ot:m.ot,otn:m.otn,mv:m.mv,g:m.g});
 function clean(m){
  const n=(v,a,b,d)=>{v=Math.round(+v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
  if(!m||typeof m!=='object')throw 0;
  const x={u:String(m.u||uid()).replace(/[^a-z0-9]/gi,'').slice(0,20)||uid(),id:n(m.id,1,1025,0),lv:n(m.lv,1,100,1),iv:Array.isArray(m.iv)&&m.iv.length===6?m.iv.map(v=>n(v,0,31,0)):null,nat:n(m.nat,0,24,0),sh:!!m.sh,ot:String(m.ot||'?').slice(0,24),otn:String(m.otn||'?').slice(0,16),mv:Array.isArray(m.mv)?m.mv.filter(s=>/^[a-z0-9-]{1,40}$/.test(s)).slice(0,4):[]};
- if(!x.id||!x.iv)throw 0;if(!x.mv.length)x.mv=['tackle'];x.xp=Math.max(need(x.lv),n(m.xp,0,1e6,0));return x;
+ if(!x.id||!x.iv||x.id>MAXDEX)throw 0;x.g=m.g==='F'||m.g==='M'?m.g:null;if(!x.mv.length)x.mv=['tackle'];x.xp=Math.max(need(x.lv),n(m.xp,0,1e6,0));return x;
 }
 async function prep(m){await dex(m.id);await species(m.id);for(const n of m.mv)await mv(n).catch(()=>{C.mv[n]=C.mv.tackle});m.hp=stats(m)[0];return m}
 function aiPick(def,att){
@@ -609,14 +657,22 @@ document.addEventListener('click',async e=>{
  if(t.dataset.r){const r=+t.dataset.r;if(!unlocked(r))return;S.route=r;wild=null;routes();say(`Indo para ${ROUTES[S.route].n}…`);save();draw();return}
  if(t.dataset.ch)return fightRoute(+t.dataset.ch);
  if(t.dataset.gym)return fightGym(+t.dataset.gym);
+ if(t.dataset.leg)return enterLeg(+t.dataset.leg);
  if(t.dataset.u)return detail(t.dataset.u);
  if(t.dataset.pk){const u=t.dataset.pk;pick=pick.includes(u)?pick.filter(x=>x!==u):pick.length<4?[...pick,u]:pick;$('tabc').innerHTML=tabHtml();return}
  if(t.dataset.copy){const el=$(t.dataset.copy);try{await navigator.clipboard.writeText(el.value);say('Código copiado!')}catch(err){el.select();say('Selecione e copie o código.')}return}
- if(t.dataset.buy){const k=t.dataset.buy,p=+t.dataset.p;if(S.coins<p)return;S.coins-=p;k==='stone'?S.stones++:S.balls[k]++;save();$('tabc').innerHTML=tabHtml();draw();return}
+ if(t.dataset.buy){const k=t.dataset.buy,p=+t.dataset.p;if(S.coins<p)return;S.coins-=p;if(k==='stone')S.stones++;else if(ITEMS[k])S.items[k]=1;else S.balls[k]++;save();$('tabc').innerHTML=tabHtml();draw();return}
  if(t.id==='catch'){if(busy)return;busy=true;try{await throwBall()}finally{busy=false}draw();return}
  if(t.id==='filt')return filterModal();
  if(t.dataset.ball){S.ball=t.dataset.ball;save();draw();return}
- if(t.id==='brd'){const a=byU($('pa').value),b=byU($('pb').value);try{const er=await canBreed(a,b);if(er)return say(er);if(S.coins<EGG_COST||S.eggs.length>=4)return;S.coins-=EGG_COST;await breed(a,b);say(`Ovo gerado! ${a.ot!==b.ot?'Masuda ativo ✨':''}`);save();$('tabc').innerHTML=tabHtml();draw()}catch(err){say('Sem conexão com a PokéAPI.')}return}
+ if(t.id==='dcIn'){const m=byU($('dcSel').value);if(!m)return;S.dc=S.dc||{};const k=!S.dc.a?'a':'b';
+  if(S.team.includes(m.u)&&S.team.length<2)return say('Deixe pelo menos 1 Pokémon no time.');
+  S.dc[k]=m.u;S.team=S.team.filter(x=>x!==m.u);S.def=S.def.filter(x=>x!==m.u);
+  const A=byU(S.dc.a),B=byU(S.dc.b);
+  if(A&&B){try{S.dc.err=await canBreed(A,B)}catch(err){S.dc.err='Sem conexão com a PokéAPI.'}S.dc.next=Date.now()+LAY_MS;say(S.dc.err||`${name(A)} e ${name(B)} estão se dando bem na creche!`)}
+  else say(`${name(m)} entrou na creche.`);
+  save();const tc=$('tabc');tc._h='';draw();return}
+ if(t.dataset.dcout){const k=t.dataset.dcout,m=byU(S.dc[k]);S.dc[k]=null;S.dc.err='';if(m&&S.team.length<6)S.team.push(m.u);say(m?`${name(m)} saiu da creche.`:'');save();$('tabc')._h='';draw();return}
  if(t.id==='pvpEdit')return pvpPicker();
  if(t.id==='defExp'){const team=S.def.map(byU).filter(Boolean).map(strip);$('defOut').value=enc({k:'def',v:VER,n:S.name,tid:S.tid,team});say('Código de defesa gerado!');return}
  if(t.id==='oppLoad'){try{const o=dec($('oppIn').value);if(o.k!=='def'||!Array.isArray(o.team)||o.team.length<4)throw 0;
@@ -629,7 +685,7 @@ document.addEventListener('click',async e=>{
   const res=sim(mine,theirs,hash(JSON.stringify([mine.map(strip),theirs.map(strip)])));
   if(res.win===1){S.pvp.w++;S.coins+=50}else S.pvp.l++;
   save();$('tabc').innerHTML=tabHtml();draw();replay(res,opp.n);return}
- if(t.id==='texp'){const u=$('tsel').value,m=byU(u);if(!m)return;if(S.mons.length<2)return say('Você precisa ficar com pelo menos 1 Pokémon.');
+ if(t.id==='texp'){const u=$('tsel').value,m=byU(u);if(!m)return;if(S.mons.length<2)return say('Você precisa ficar com pelo menos 1 Pokémon.');if(inDC(u))return say('Tire da creche antes de trocar.');
   $('tout').value=enc({k:'pk',m:strip(m),from:S.name});S.mons=S.mons.filter(x=>x.u!==u);S.team=S.team.filter(x=>x!==u);S.def=S.def.filter(x=>x!==u);if(!S.team.length)S.team=[S.mons[0].u];
   save();say(`${name(m)} está pronto pra troca. Mande o código!`);const tv=$('tout').value;$('tabc').innerHTML=tabHtml();$('tout').value=tv;draw();return}
  if(t.id==='timp'){try{const o=dec($('tin').value);if(o.k!=='pk')throw 0;const m=await prep(clean(o.m));
@@ -640,7 +696,7 @@ document.addEventListener('click',async e=>{
  if(t.id==='bimp'){try{const o=dec($('tin').value);if(o.k!=='save'||!o.S||!Array.isArray(o.S.mons))throw 0;S=o.S;fix();save();wild=null;shell();say('Backup restaurado!')}catch(err){say('Backup inválido.')}return}
 });
 
-function fix(){S.got=S.got||[];S.eggs=S.eggs||[];S.def=S.def||[];S.pvp=S.pvp||{w:0,l:0};S.seen=S.seen||{};S.caught=S.caught||{};S.ball=S.ball||'poke';if(!S.filter){const a=S.auto??1;S.filter={on:a>0,novos:a>0,iv:a===2?80:0,raros:false,todos:a===3,nat:-1,shiny:true}}S.tid=S.tid||uid();S.beat=S.beat||{};S.starter=S.starter||[1,4,7].find(i=>S.caught[i])||1;if(!ROUTES[S.route]||!unlocked(S.route))S.route=0}
+function fix(){S.got=S.got||[];S.eggs=S.eggs||[];S.def=S.def||[];S.pvp=S.pvp||{w:0,l:0};S.seen=S.seen||{};S.caught=S.caught||{};S.ball=S.ball||'poke';if(!S.filter){const a=S.auto??1;S.filter={on:a>0,novos:a>0,iv:a===2?80:0,raros:false,todos:a===3,nat:-1,shiny:true}}S.tid=S.tid||uid();S.beat=S.beat||{};S.items=S.items||{};S.frag=S.frag||0;S.dc=S.dc||{};S.eggs=S.eggs.map(e=>e.ready?e:{...e,ready:Date.now()+HATCH_MS});S.mons.forEach(m=>{if(m.g===undefined)m.g=genderOf(m.id)});S.mons=S.mons.filter(m=>m.id<=MAXDEX||S.caught[m.id]);S.starter=S.starter||[1,4,7].find(i=>S.caught[i])||1;if(!ROUTES[S.route]||!unlocked(S.route))S.route=0}
 async function start(){
  if(S&&S.mons&&S.mons.length){
   fix();try{for(const m of S.mons){await dex(m.id);for(const n of m.mv)await mv(n).catch(()=>{})}}catch(e){}
@@ -652,7 +708,7 @@ async function start(){
  try{for(const i of st)await dex(i);
   $('st').innerHTML=st.map(i=>`<button class="mon" data-s="${i}"><img src="${esc(C.mon[i].s)}" alt=""><b>${esc(cap(C.mon[i].n))}</b>${types(C.mon[i].t)}</button>`).join('');
   $('st').onclick=async e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;b.disabled=true;const id=+b.dataset.s;
-   S={name:($('tname').value.trim()||'Treinador').slice(0,16),tid:uid(),coins:150,balls:{poke:10,great:0,ultra:0},stones:0,mons:[],team:[],def:[],eggs:[],got:[],pvp:{w:0,l:0},route:0,beat:{},starter:id,seen:{},caught:{[id]:1},ball:'poke',filter:{on:true,novos:true,iv:0,raros:true,todos:false,nat:-1,shiny:true},shinies:0,last:Date.now()};
+   S={name:($('tname').value.trim()||'Treinador').slice(0,16),tid:uid(),coins:150,balls:{poke:10,great:0,ultra:0},stones:0,mons:[],team:[],def:[],eggs:[],got:[],pvp:{w:0,l:0},route:0,beat:{},starter:id,seen:{},caught:{[id]:1},items:{},frag:0,dc:{},ball:'poke',filter:{on:true,novos:true,iv:0,raros:true,todos:false,nat:-1,shiny:true},shinies:0,last:Date.now()};
    try{const m=await makeMon(id,5);S.mons.push(m);S.team.push(m.u);S.def=[m.u];if(m.sh)S.shinies=1;
     msg=`${m.sh?'✨ SHINY! ':''}Você e ${name(m)} (IV ${ivp(m)}%, ${NAT[m.nat]}) partem para a Rota 1!`;save();shell();setInterval(tick,1000)}
    catch(err){S=null;b.disabled=false;$('st').insertAdjacentHTML('beforeend','<p class="muted">Falha ao falar com a PokéAPI. Tente de novo.</p>')}};
