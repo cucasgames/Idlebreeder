@@ -8,87 +8,119 @@
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f3f5ef,#12161f);--card:light-dark(#ffffff,#1c2230);--ink:light-dark(#1b1f27,#eef1f6);--mut:light-dark(#5d6573,#9aa3b2);
---line:light-dark(#dfe3da,#2c3445);--red:#e3352f;--gold:#f2b10f;--ok:#2fa84f;--warn:#e5a11a;--bad:#d8382f;--blue:#3d8bfd;
---sky1:light-dark(#8fd3ff,#1b2550);--sky2:light-dark(#dff4ff,#3a3f78);--grass:light-dark(#7cc45a,#2f6a3c);--grass2:light-dark(#5aa43c,#214d2c)}
+--bg:light-dark(#eef1ea,#0f1320);--card:light-dark(#ffffff,#1a2031);--card2:light-dark(#f6f8f3,#222a3e);--ink:light-dark(#1a1e27,#eef1f6);--mut:light-dark(#5b6372,#9aa3b4);
+--line:light-dark(#dde2d7,#2b3448);--red:#e3352f;--red2:#b8231e;--gold:#f2b10f;--ok:#2fa84f;--warn:#e5a11a;--bad:#d8382f;--blue:#3d7ffd;
+--sh:0 1px 0 rgba(0,0,0,.04),0 6px 18px -8px rgba(20,30,50,.25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Pixelify Sans",Nunito,monospace;margin:0}
-h2{font-size:22px}h3{font-size:18px}
+h1,h2,h3{font-family:"Pixelify Sans",Nunito,monospace;margin:0;font-weight:700}
+h2{font-size:24px;line-height:1.1}h3{font-size:19px}
 button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;border:0;border-radius:12px;padding:0 16px;background:var(--red);color:#fff;font-weight:800;cursor:pointer}
-button.sec{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+button{min-height:44px;border:0;border-radius:14px;padding:0 16px;background:var(--red);color:#fff;font-weight:800;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18);transition:transform .08s}
+button:active{transform:translateY(1px)}
+button.sec{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 input,textarea,select{width:100%;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
 textarea{min-height:90px;font-size:14px}
-.wrap{max-width:780px;margin:0 auto;padding:0 max(4vw,16px,env(safe-area-inset-left,0px)) 48px}
-header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(4vw,16px) 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-header h1{font-size:26px;line-height:1;flex:1 1 auto}
-.chip{background:rgba(0,0,0,.22);border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap}
-.scene{position:relative;height:clamp(240px,52vw,330px);margin-top:16px;border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%);border:3px solid var(--ink)}
-.plat{position:absolute;border-radius:50%;background:radial-gradient(var(--grass),var(--grass2));height:14%}
-.plat.w{right:6%;top:46%;width:40%}.plat.p{left:4%;bottom:4%;width:46%}
-.spr{position:absolute;image-rendering:pixelated;filter:drop-shadow(0 4px 0 rgba(0,0,0,.18))}
-.spr.w{right:12%;top:8%;width:30%;max-width:170px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--red);flex:none}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--red)}
+.wrap{max-width:780px;margin:0 auto;padding:0 max(4vw,16px,env(safe-area-inset-left,0px)) 56px}
+header{background:linear-gradient(180deg,var(--red),var(--red2));color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(4vw,16px) 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:4px solid #1a1e27}
+header h1{font-size:28px;line-height:1;flex:1 1 auto;display:flex;align-items:center;gap:10px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+header h1 .ball{width:26px;height:26px}
+.chip{background:rgba(0,0,0,.25);border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.ball{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #1a1e27;background:linear-gradient(var(--c1,#e3352f) 0 43%,#1a1e27 43% 57%,#fff 57%);position:relative;flex:none;vertical-align:-3px}
+.ball::after{content:'';position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);border-radius:50%;background:#fff;border:1.5px solid #1a1e27}
+.ball.great{--c1:#2f6fe3;box-shadow:inset 3px 2px 0 -1px #e3352f}
+.ball.ultra{--c1:#26282e;box-shadow:inset 0 3px 0 -1px #f2c014}
+/* cena */
+.scene{position:relative;height:clamp(250px,54vw,340px);margin-top:16px;border-radius:20px;overflow:hidden;border:3px solid #1a1e27;box-shadow:var(--sh);
+ background:radial-gradient(120% 40% at 20% 100%,light-dark(#86c95f,#2c5e36) 0 60%,transparent 61%),radial-gradient(90% 35% at 95% 100%,light-dark(#9bd46d,#356b3f) 0 60%,transparent 61%),radial-gradient(60% 30% at 70% 62%,light-dark(#c9ecff,#2c3570) 0 50%,transparent 51%),linear-gradient(light-dark(#7fcdfc,#16204a),light-dark(#e3f5ff,#3b4282) 72%)}
+.scene.floresta{background:radial-gradient(30% 60% at 0% 70%,light-dark(#2f7a3c,#173f22) 0 60%,transparent 61%),radial-gradient(28% 55% at 100% 60%,light-dark(#3a8a45,#1b4727) 0 60%,transparent 61%),radial-gradient(22% 45% at 18% 55%,light-dark(#4b9a52,#22512c) 0 60%,transparent 61%),radial-gradient(120% 35% at 50% 100%,light-dark(#6db552,#24502c) 0 60%,transparent 61%),linear-gradient(light-dark(#a6dcae,#102a24),light-dark(#e2f4d8,#244a3a) 72%)}
+.scene.caverna{background:radial-gradient(40% 30% at 15% 0%,#2a2430 0 60%,transparent 61%),radial-gradient(35% 28% at 85% 0%,#2a2430 0 60%,transparent 61%),radial-gradient(120% 40% at 50% 100%,#5a4a3f 0 60%,transparent 61%),linear-gradient(#3b3442,#76687a 72%)}
+.scene.montanha{background:conic-gradient(from 200deg at 30% 30%,transparent 0 40deg,light-dark(#9aa7b8,#3a4258) 40deg 100deg,transparent 100deg),conic-gradient(from 210deg at 78% 22%,transparent 0 40deg,light-dark(#b3bfcf,#454e66) 40deg 100deg,transparent 100deg),radial-gradient(120% 40% at 50% 100%,light-dark(#b9a27a,#4d4232) 0 60%,transparent 61%),linear-gradient(light-dark(#8cc9f5,#182046),light-dark(#f0e9da,#3e3f6c) 72%)}
+.plat{position:absolute;border-radius:50%;height:14%;background:radial-gradient(light-dark(#8fd06a,#3a7a44) 30%,light-dark(#5aa43c,#214d2c));box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}
+.caverna .plat{background:radial-gradient(#8a7766 30%,#5b4b3e)}.montanha .plat{background:radial-gradient(light-dark(#d8c49a,#7a6748) 30%,light-dark(#a88d5e,#544630))}
+.plat.w{right:6%;top:47%;width:40%}.plat.p{left:4%;bottom:4%;width:46%}
+.spr{position:absolute;image-rendering:pixelated;filter:drop-shadow(0 5px 0 rgba(0,0,0,.2))}
+.spr.w{right:12%;top:9%;width:30%;max-width:170px;animation:bob 2.4s ease-in-out infinite}
 .spr.p{left:8%;bottom:6%;width:36%;max-width:200px;transform:scaleX(-1)}
+@keyframes bob{50%{translate:0 -4px}}
 .hit{animation:hit .3s}@keyframes hit{50%{transform:translateX(6px);opacity:.5}}
 .spr.p.hit{animation:hitp .3s}@keyframes hitp{50%{transform:scaleX(-1) translateX(6px);opacity:.5}}
-.box{position:absolute;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:6px 10px;width:min(46%,240px);font-size:14px;line-height:1.3}
+.spark{position:absolute;right:12%;top:6%;width:30%;max-width:170px;aspect-ratio:1;pointer-events:none}
+.spark i{position:absolute;color:#ffd84a;font-style:normal;font-size:22px;text-shadow:0 0 6px #fff;animation:tw 1.6s infinite}
+.spark i:nth-child(1){left:5%;top:10%}.spark i:nth-child(2){right:4%;top:30%;animation-delay:.4s}.spark i:nth-child(3){left:20%;bottom:10%;animation-delay:.8s}.spark i:nth-child(4){right:22%;top:0;animation-delay:1.2s;font-size:16px}
+@keyframes tw{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+.box{position:absolute;background:var(--card);border:2px solid #1a1e27;border-radius:14px;padding:7px 11px;width:min(47%,240px);font-size:14px;line-height:1.3;box-shadow:0 4px 0 rgba(0,0,0,.18)}
 .box.w{left:3%;top:5%}.box.p{right:3%;bottom:6%}
 .box b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box .lv{color:var(--mut);font-weight:700}
+.rname{position:absolute;left:3%;bottom:4%;background:rgba(26,30,39,.72);color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:4px}
-.bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .3s;border-radius:9px}
 .xp i{background:var(--blue)}
-.msg{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;min-height:48px;font-weight:700}
+.msg{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:11px 14px;margin-top:10px;min-height:50px;font-weight:700;box-shadow:var(--sh)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .row>button{flex:1 1 140px}
-.routes{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;margin-top:12px}
+.act{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.act button{display:flex;align-items:center;justify-content:center;gap:8px}
+.balls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.balls button{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:none;font-size:15px}
+.balls button.on{background:var(--card)!important;color:var(--ink)!important;border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
+.balls small{color:var(--mut);font-weight:700}
+.routes{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;margin-top:12px}
 .routes button{flex:none;font-size:14px;padding:0 14px}
-.on{background:var(--ink)!important;color:var(--bg)!important}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:16px}
-.tabs button{padding:0 6px;font-size:14px}
+.on{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important}
+.tabs{display:flex;gap:6px;margin-top:14px;overflow-x:auto;padding:2px 2px 6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:3;background:var(--bg)}
+.tabs button{flex:none;padding:0 16px;font-size:15px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
-.mon{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px;text-align:center;cursor:pointer;color:var(--ink);font-weight:500;display:block;width:100%;min-height:auto}
+.mon{position:relative;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 8px 10px;text-align:center;cursor:pointer;color:var(--ink);font-weight:500;display:block;width:100%;min-height:auto;box-shadow:var(--sh)}
 .mon.lead{border-color:var(--red)}.mon.sel{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
-.mon.sh{background:linear-gradient(160deg,light-dark(#fff8dc,#3a3215),var(--card) 60%)}
-.mon img{width:84px;height:84px;image-rendering:pixelated;display:block;margin:0 auto}
+.mon.sh{background:linear-gradient(160deg,light-dark(#fff4c9,#3d3412),var(--card) 62%);border-color:var(--gold)}
+.mon img{width:84px;height:84px;image-rendering:pixelated;display:block;margin:0 auto;background:radial-gradient(closest-side,var(--card2),transparent);border-radius:50%}
 .mon small{color:var(--mut);display:block;line-height:1.3}
 .ord{position:absolute;top:6px;left:6px;background:var(--blue);color:#fff;border-radius:99px;width:24px;height:24px;font-weight:800;font-size:13px;line-height:24px}
 .star{color:var(--gold);font-weight:800}
 .t{display:inline-block;border-radius:6px;padding:0 6px;font-size:12px;font-weight:800;color:#fff;margin:2px}
 .tier{display:inline-block;border-radius:6px;padding:0 6px;font-size:12px;font-weight:800;margin:2px;border:1.5px solid currentColor}
-.card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin-top:12px;box-shadow:var(--sh)}
 .shop{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.shop .ball{width:30px;height:30px}
+.shop>div:first-child{display:flex;gap:12px;align-items:center}
 .muted{color:var(--mut);font-size:14px}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}
-.dlg{background:var(--bg);border-radius:18px;padding:18px;width:min(440px,100%);max-height:90vh;overflow:auto}
-.dlg .big{width:130px;height:130px;image-rendering:pixelated;display:block;margin:0 auto}
+.ov{position:fixed;inset:0;background:rgba(10,14,24,.6);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg{background:var(--bg);border-radius:22px;padding:20px;width:min(440px,100%);max-height:90vh;overflow:auto;border:3px solid #1a1e27}
+.dlg .big{width:130px;height:130px;image-rendering:pixelated;display:block;margin:0 auto;background:radial-gradient(closest-side,var(--card),transparent)}
+.opt{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.opt span{flex:1}.opt small{display:block;color:var(--mut)}
 .stats{display:grid;grid-template-columns:4.6em 2.6em minmax(0,1fr) 3.2em;gap:4px 8px;font-size:14px;align-items:center;margin:10px 0}
 .up{color:var(--bad)}.dn{color:var(--blue)}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
 .moves div{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:4px 8px;font-size:14px;line-height:1.3}
 .egg{display:flex;gap:12px;align-items:center}
-.egg .e{width:44px;height:56px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#e8e2cf 60%,#c9bf9f);border:2px solid var(--ink);flex:none}
-.log{font-size:14px;max-height:140px;overflow:auto;background:var(--card);border-radius:10px;padding:8px;margin-top:8px}
+.egg .e{width:44px;height:56px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,#e8e2cf 60%,#c9bf9f);border:2px solid #1a1e27;flex:none;animation:wob 2s ease-in-out infinite}
+@keyframes wob{0%,80%,100%{rotate:0}85%{rotate:-8deg}90%{rotate:8deg}95%{rotate:-4deg}}
 .vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;text-align:center}
 .vs img{width:90px;height:90px;image-rendering:pixelated}
 .city h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .rt{border-top:2px solid var(--line);padding-top:10px;margin-top:10px}
 .rt.cur{border-color:var(--red)}
 .sp{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
-.sp span{display:grid;place-items:center;width:46px;height:46px;border-radius:10px;background:var(--bg);position:relative}
+.sp span{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--card2);position:relative}
 .sp img{width:44px;height:44px;image-rendering:pixelated}
 .sp .no img{filter:brightness(0);opacity:.35}
 .sp .rare::after{content:'★';position:absolute;top:-4px;right:-2px;color:var(--gold);font-size:13px;font-weight:800}
 .ok{color:var(--ok);font-weight:800}
-.badge{display:inline-block;background:var(--gold);color:#1b1f27;border-radius:99px;padding:0 10px;font-weight:800;font-size:13px}
+.badge{display:inline-block;background:var(--gold);color:#1a1e27;border-radius:99px;padding:0 10px;font-weight:800;font-size:13px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>Pokemoon</h1><span class="chip" id="hCoins">₽ 0</span><span class="chip" id="hBalls">◓ 0</span><span class="chip" id="hDex">Kanto 0/151</span></header>
+<header><h1><span class="ball"></span>Pokemoon</h1><span class="chip" id="hCoins">₽ 0</span><span class="chip" id="hBalls"><span class="ball"></span>0</span><span class="chip" id="hDex">Kanto 0/151</span></header>
 <div class="wrap" id="app"><p class="msg">Carregando…</p></div>
 <div id="modal"></div>
 <script>
@@ -260,12 +292,19 @@ async function gainXp(m,x){
  m.hp=stats(m)[0];
 }
 function wantCatch(){
- if(!S.auto||!ballCount())return false;
- if(wild.sh)return true;
- if(S.auto===1)return!S.caught[wild.id];
- if(S.auto===2)return!S.caught[wild.id]||ivp(wild)>=80;
- return true;
+ if(!wild||!ballCount())return false;
+ const f=S.filter;
+ if(wild.sh)return f.shiny!==false;
+ if(!f.on)return false;
+ if(f.todos)return true;
+ return(f.novos&&!S.caught[wild.id])||(f.iv>0&&ivp(wild)>=f.iv)||(f.raros&&ROUTES[S.route].r.includes(wild.id))||(f.nat>=0&&wild.nat===f.nat);
 }
+function chooseBall(sh){
+ const have=BALLS.filter(b=>S.balls[b.k]>0);if(!have.length)return null;
+ if(sh)return have[have.length-1];
+ return have.find(b=>b.k===S.ball)||have[0];
+}
+const filtTxt=()=>{const f=S.filter;if(!f.on)return'Filtro: só shinies';if(f.todos)return'Filtro: todos';const p=[];if(f.novos)p.push('novos');if(f.iv>0)p.push('IV '+f.iv+'%+');if(f.raros)p.push('raros');if(f.nat>=0)p.push(NAT[f.nat]);return'Filtro: '+(p.join(', ')||'só shinies')};
 async function tick(){
  if(busy||!S||!S.mons.length)return;busy=true;
  try{
@@ -274,14 +313,16 @@ async function tick(){
   if(!wild){await spawn();draw();return}
   const L=lead();
   if(!L){resting=true;wild=null;say('Seu time desmaiou… descansando no Centro Pokémon.');draw();return}
-  const h=attack(L,wild,Math.random);wild.hp=Math.max(0,wild.hp-h.dmg);shake('w');
+  const want=wantCatch();
+  if(want&&wild.hp/wild.max<.5){await throwBall();draw();return}
+  const h=attack(L,wild,Math.random);wild.hp=Math.max(want?1:0,wild.hp-h.dmg);shake('w');
   if(wild.hp<=0){
    const x=Math.floor(C.mon[wild.id].b*wild.lv/7),c=5+wild.lv*2;
    S.coins+=c;say(`${name(L)} venceu ${name(wild)}! +${c}₽ +${x} XP`);
    await gainXp(L,x);for(const m of team())if(m!==L)await gainXp(m,Math.floor(x*.3));
    await stepEggs();wild=null;draw();save();return;
   }
-  if(wantCatch()&&wild.hp/wild.max<.5){await throwBall();draw();return}
+  if(wild.sh&&!ballCount())say(`✨ ${name(wild)} shiny! Sem Pokébolas — compre na loja rápido!`);
   const r=attack(wild,L,Math.random);L.hp=Math.max(0,L.hp-r.dmg);shake('p');
   say(L.hp<=0?`${name(L)} desmaiou!`:`${name(L)} usou ${cap(h.mv)}.${effTxt(h)}`);
   draw();
@@ -289,7 +330,7 @@ async function tick(){
  finally{busy=false}
 }
 async function throwBall(){
- if(!wild)return;const b=BALLS.find(b=>S.balls[b.k]>0);if(!b)return say('Sem Pokébolas! Compre na loja.');
+ if(!wild)return;const b=chooseBall(wild.sh);if(!b)return say('Sem Pokébolas! Compre na loja.');
  S.balls[b.k]--;const cr=C.sp[wild.id].cr;
  const p=Math.min(1,((3*wild.max-2*wild.hp)*cr*b.m)/(3*wild.max)/255);
  if(Math.random()<Math.max(p,.02)){
@@ -410,20 +451,28 @@ function journey(){
 }
 
 /* ---------- interface ---------- */
+const TH=['campo','campo','campo','floresta','montanha','caverna','campo','campo'];
 function scene(){
+ const sc=$('scene');if(!sc)return;
+ if(!sc._ok){sc._ok=1;sc.innerHTML=`<div class="plat w"></div><div class="plat p"></div><img class="spr w" id="wImg" alt="" hidden><div class="spark" id="spark" hidden><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div><img class="spr p" id="pImg" alt="" hidden><div class="box w" id="wBox" hidden></div><div class="box p" id="pBox" hidden></div><span class="rname" id="rName"></span>`}
+ sc.className='scene '+(TH[S.route]||'campo');
  const L=team().find(m=>m.hp>0)||team()[0];
  const hp=(a,b)=>{const p=Math.max(0,Math.round(a/b*100));return`<div class="bar"><i style="width:${p}%;background:${p>50?'var(--ok)':p>20?'var(--warn)':'var(--bad)'}"></i></div>`};
- let h=`<div class="plat w"></div><div class="plat p"></div>`;
- if(wild)h+=`<img class="spr w" src="${esc(spr(wild))}" alt=""><div class="box w"><b>${shS(wild)}${esc(name(wild))} ${S.caught[wild.id]?'◓':''}</b>Nv ${wild.lv}${hp(wild.hp,wild.max)}</div>`;
- if(L){const mx=stats(L)[0],xp=(L.xp-need(L.lv))/Math.max(1,need(L.lv+1)-need(L.lv));
-  h+=`<img class="spr p" src="${esc(spr(L))}" alt=""><div class="box p"><b>${shS(L)}${esc(name(L))}</b>Nv ${L.lv} · ${L.hp}/${mx}${hp(L.hp,mx)}<div class="bar xp"><i style="width:${Math.min(100,Math.round(xp*100))}%"></i></div></div>`}
- return h;
+ const set=(el,src)=>{if(!src){el.hidden=true;return}el.hidden=false;if(el.getAttribute('src')!==src)el.setAttribute('src',src)};
+ const wI=$('wImg'),wB=$('wBox'),pI=$('pImg'),pB=$('pBox');
+ set(wI,wild&&spr(wild));$('spark').hidden=!(wild&&wild.sh);
+ if(wild){wB.hidden=false;const h=`<b>${shS(wild)}${esc(name(wild))} ${S.caught[wild.id]?'<span class="ball" style="width:12px;height:12px"></span>':''}</b><span class="lv">Nv ${wild.lv}</span>${hp(wild.hp,wild.max)}`;if(wB._h!==h){wB._h=h;wB.innerHTML=h}}else wB.hidden=true;
+ set(pI,L&&spr(L));
+ if(L){pB.hidden=false;const mx=stats(L)[0],xp=(L.xp-need(L.lv))/Math.max(1,need(L.lv+1)-need(L.lv));
+  const h=`<b>${shS(L)}${esc(name(L))}</b><span class="lv">Nv ${L.lv} · ${L.hp}/${mx}</span>${hp(L.hp,mx)}<div class="bar xp"><i style="width:${Math.min(100,Math.round(xp*100))}%"></i></div>`;if(pB._h!==h){pB._h=h;pB.innerHTML=h}}else pB.hidden=true;
+ $('rName').textContent=ROUTES[S.route].n;
 }
 function draw(){
  if(!S||!S.mons.length)return;
- $('hCoins').textContent='₽ '+S.coins;$('hBalls').textContent='◓ '+ballCount();$('hDex').textContent=`Kanto ${kanto()}/151${charm()?' ✦':''}`;
- const sc=$('scene');if(sc)sc.innerHTML=scene();
- const cb=$('catch');if(cb)cb.disabled=!wild||!ballCount();
+ $('hCoins').textContent='₽ '+S.coins;$('hBalls').innerHTML='<span class="ball"></span>'+ballCount();$('hDex').textContent=`Kanto ${kanto()}/151${charm()?' ✦':''}`;
+ scene();
+ const cb=$('catch');if(cb){const bb=wild&&chooseBall(wild.sh);cb.disabled=!bb;cb.innerHTML=`<span class="ball ${bb?bb.k:''}"></span>Lançar ${bb?bb.n:'Pokébola'}`}
+ ballBar();
  if(['time','caixa','creche','jornada'].includes(tab)){const h=tabHtml(),tc=$('tabc');if(tc&&tc._h!==h){tc._h=h;tc.innerHTML=h}}
  if(tab==='loja')$('tabc').querySelectorAll('[data-buy]').forEach(b=>b.disabled=S.coins<+b.dataset.p);
 }
@@ -455,7 +504,7 @@ function tabHtml(){
   }
   return h;
  }
- if(tab==='loja')return BALLS.map(b=>`<div class="card shop"><div><b>${b.n}</b><div class="muted">Você tem ${S.balls[b.k]} · chance ×${b.m}</div></div><button data-buy="${b.k}" data-p="${b.p}" ${S.coins<b.p?'disabled':''}>${b.p}₽</button></div>`).join('')+
+ if(tab==='loja')return BALLS.map(b=>`<div class="card shop"><div><span class="ball ${b.k}"></span><div><b>${b.n}</b><div class="muted">Você tem ${S.balls[b.k]} · chance ×${b.m}</div></div></div><button data-buy="${b.k}" data-p="${b.p}" ${S.coins<b.p?'disabled':''}>${b.p}₽</button></div>`).join('')+
   `<div class="card shop"><div><b>Pedra da Evolução</b><div class="muted">Você tem ${S.stones} · pra quem não evolui por nível</div></div><button data-buy="stone" data-p="500" ${S.coins<500?'disabled':''}>500₽</button></div>`;
  if(tab==='trocas')return`<div class="card"><h3>Trocar com amigos</h3><p class="muted">Gere o código de um Pokémon e mande pro amigo. Ao gerar, ele sai da sua coleção. Pokémon recebidos guardam o treinador original, e servem pro Método Masuda.</p>
   <select id="tsel">${sortMons(S.mons).map(m=>`<option value="${esc(m.u)}">${m.sh?'★ ':''}${esc(name(m))} Nv ${m.lv} · IV ${ivp(m)}%</option>`).join('')}</select>
@@ -467,14 +516,29 @@ function tabHtml(){
 const TABS=[['jornada','Jornada'],['time','Time'],['caixa','Caixa'],['creche','Creche'],['pvp','PvP'],['loja','Loja'],['trocas','Trocas']];
 function shell(){
  $('app').innerHTML=`<div class="scene" id="scene"></div><div class="msg" id="msg">${esc(msg)}</div>
- <div class="row"><button id="catch">Lançar Pokébola</button><button class="sec" id="auto"></button></div>
+ <div class="act"><button id="catch">Lançar</button><button class="sec" id="filt"></button></div>
+ <div class="balls" id="ballbar"></div>
  <div class="routes" id="routes"></div>
  <div class="tabs">${TABS.map(([k,n])=>`<button data-tab="${k}" class="sec ${k===tab?'on':''}">${n}</button>`).join('')}</div>
  <div id="tabc"></div>`;
  routes();autoBtn();$('tabc').innerHTML=tabHtml();draw();
 }
-const AUTO=['Auto: desligado','Auto: só novos','Auto: novos ou IV 80%+','Auto: pegar todos'];
-function autoBtn(){$('auto').textContent=AUTO[S.auto]}
+function ballBar(){const e=$('ballbar');if(!e)return;const h=BALLS.map(b=>`<button class="${S.ball===b.k?'on':''}" data-ball="${b.k}" aria-pressed="${S.ball===b.k}"><span class="ball ${b.k}"></span>${S.balls[b.k]}<small>×${b.m}</small></button>`).join('');if(e._h!==h){e._h=h;e.innerHTML=h}}
+function autoBtn(){const e=$('filt');if(e)e.textContent=filtTxt()}
+function filterModal(){
+ const f=S.filter,o=(id,lab,sub,ck)=>`<label class="opt" for="${id}"><input type="checkbox" id="${id}" ${ck?'checked':''}><span><b>${lab}</b><small>${sub}</small></span></label>`;
+ modal(`<h2>Filtro de captura</h2><p class="muted">O time enfraquece sem derrubar o Pokémon que você quer, e lança a bola escolhida abaixo da metade do HP.</p>
+ ${o('fSh','Shinies sempre','Usa sempre a melhor bola que você tiver',f.shiny!==false)}
+ ${o('fOn','Captura automática','Desligado: só shinies',f.on)}
+ ${o('fNovos','Espécies novas','Que ainda não estão na sua Pokédex',f.novos)}
+ ${o('fRaros','Raros da rota','Os marcados com estrela, mesmo repetidos',f.raros)}
+ ${o('fTodos','Pegar todos','Ignora as outras regras',f.todos)}
+ <label class="opt" for="fIv" style="display:block"><b>IV mínimo: <span id="fIvV">${f.iv?f.iv+'%':'desligado'}</span></b><small class="muted">Pega qualquer um com IV igual ou maior</small><input type="range" id="fIv" min="0" max="100" step="5" value="${f.iv}"></label>
+ <label class="opt" for="fNat" style="display:block"><b>Natureza específica</b><select id="fNat" style="margin-top:6px"><option value="-1">Qualquer</option>${NAT.map((n,i)=>`<option value="${i}" ${f.nat===i?'selected':''}>${n}${natMod(i)[0]?` (+${SL[natMod(i)[0]]}, −${SL[natMod(i)[1]]})`:''}</option>`).join('')}</select></label>
+ <div class="row"><button id="fOk">Salvar</button><button class="sec" onclick="closeM()">Cancelar</button></div>`);
+ $('fIv').oninput=e=>{$('fIvV').textContent=+e.target.value?e.target.value+'%':'desligado'};
+ $('fOk').onclick=()=>{S.filter={shiny:$('fSh').checked,on:$('fOn').checked,novos:$('fNovos').checked,raros:$('fRaros').checked,todos:$('fTodos').checked,iv:+$('fIv').value,nat:+$('fNat').value};save();autoBtn();closeM();say(filtTxt())};
+}
 function routes(){const e=$('routes');if(!e)return;let shown=false;e.innerHTML=ROUTES.map((r,i)=>{const ok=unlocked(i);if(!ok&&shown)return'';if(!ok)shown=true;return`<button class="sec ${i===S.route?'on':''}" data-r="${i}" ${ok?'':'disabled'}>${ok?'':'🔒 '}${r.n} · ${r.min}-${r.max}</button>`}).join('')}
 function modal(h){$('modal').innerHTML=`<div class="ov" id="ov"><div class="dlg">${h}</div></div>`}
 window.closeM=()=>{$('modal').innerHTML='';$('modal').onclick=null;if(replayT){clearInterval(replayT);replayT=null}};
@@ -550,7 +614,8 @@ document.addEventListener('click',async e=>{
  if(t.dataset.copy){const el=$(t.dataset.copy);try{await navigator.clipboard.writeText(el.value);say('Código copiado!')}catch(err){el.select();say('Selecione e copie o código.')}return}
  if(t.dataset.buy){const k=t.dataset.buy,p=+t.dataset.p;if(S.coins<p)return;S.coins-=p;k==='stone'?S.stones++:S.balls[k]++;save();$('tabc').innerHTML=tabHtml();draw();return}
  if(t.id==='catch'){if(busy)return;busy=true;try{await throwBall()}finally{busy=false}draw();return}
- if(t.id==='auto'){S.auto=(S.auto+1)%4;autoBtn();save();return}
+ if(t.id==='filt')return filterModal();
+ if(t.dataset.ball){S.ball=t.dataset.ball;save();draw();return}
  if(t.id==='brd'){const a=byU($('pa').value),b=byU($('pb').value);try{const er=await canBreed(a,b);if(er)return say(er);if(S.coins<EGG_COST||S.eggs.length>=4)return;S.coins-=EGG_COST;await breed(a,b);say(`Ovo gerado! ${a.ot!==b.ot?'Masuda ativo ✨':''}`);save();$('tabc').innerHTML=tabHtml();draw()}catch(err){say('Sem conexão com a PokéAPI.')}return}
  if(t.id==='pvpEdit')return pvpPicker();
  if(t.id==='defExp'){const team=S.def.map(byU).filter(Boolean).map(strip);$('defOut').value=enc({k:'def',v:VER,n:S.name,tid:S.tid,team});say('Código de defesa gerado!');return}
@@ -575,7 +640,7 @@ document.addEventListener('click',async e=>{
  if(t.id==='bimp'){try{const o=dec($('tin').value);if(o.k!=='save'||!o.S||!Array.isArray(o.S.mons))throw 0;S=o.S;fix();save();wild=null;shell();say('Backup restaurado!')}catch(err){say('Backup inválido.')}return}
 });
 
-function fix(){S.got=S.got||[];S.eggs=S.eggs||[];S.def=S.def||[];S.pvp=S.pvp||{w:0,l:0};S.seen=S.seen||{};S.caught=S.caught||{};S.auto=S.auto??1;S.tid=S.tid||uid();S.beat=S.beat||{};S.starter=S.starter||[1,4,7].find(i=>S.caught[i])||1;if(!ROUTES[S.route]||!unlocked(S.route))S.route=0}
+function fix(){S.got=S.got||[];S.eggs=S.eggs||[];S.def=S.def||[];S.pvp=S.pvp||{w:0,l:0};S.seen=S.seen||{};S.caught=S.caught||{};S.ball=S.ball||'poke';if(!S.filter){const a=S.auto??1;S.filter={on:a>0,novos:a>0,iv:a===2?80:0,raros:false,todos:a===3,nat:-1,shiny:true}}S.tid=S.tid||uid();S.beat=S.beat||{};S.starter=S.starter||[1,4,7].find(i=>S.caught[i])||1;if(!ROUTES[S.route]||!unlocked(S.route))S.route=0}
 async function start(){
  if(S&&S.mons&&S.mons.length){
   fix();try{for(const m of S.mons){await dex(m.id);for(const n of m.mv)await mv(n).catch(()=>{})}}catch(e){}
@@ -587,7 +652,7 @@ async function start(){
  try{for(const i of st)await dex(i);
   $('st').innerHTML=st.map(i=>`<button class="mon" data-s="${i}"><img src="${esc(C.mon[i].s)}" alt=""><b>${esc(cap(C.mon[i].n))}</b>${types(C.mon[i].t)}</button>`).join('');
   $('st').onclick=async e=>{const b=e.target.closest('[data-s]');if(!b||b.disabled)return;b.disabled=true;const id=+b.dataset.s;
-   S={name:($('tname').value.trim()||'Treinador').slice(0,16),tid:uid(),coins:150,balls:{poke:10,great:0,ultra:0},stones:0,mons:[],team:[],def:[],eggs:[],got:[],pvp:{w:0,l:0},route:0,beat:{},starter:id,seen:{},caught:{[id]:1},auto:1,shinies:0,last:Date.now()};
+   S={name:($('tname').value.trim()||'Treinador').slice(0,16),tid:uid(),coins:150,balls:{poke:10,great:0,ultra:0},stones:0,mons:[],team:[],def:[],eggs:[],got:[],pvp:{w:0,l:0},route:0,beat:{},starter:id,seen:{},caught:{[id]:1},ball:'poke',filter:{on:true,novos:true,iv:0,raros:true,todos:false,nat:-1,shiny:true},shinies:0,last:Date.now()};
    try{const m=await makeMon(id,5);S.mons.push(m);S.team.push(m.u);S.def=[m.u];if(m.sh)S.shinies=1;
     msg=`${m.sh?'✨ SHINY! ':''}Você e ${name(m)} (IV ${ivp(m)}%, ${NAT[m.nat]}) partem para a Rota 1!`;save();shell();setInterval(tick,1000)}
    catch(err){S=null;b.disabled=false;$('st').insertAdjacentHTML('beforeend','<p class="muted">Falha ao falar com a PokéAPI. Tente de novo.</p>')}};
