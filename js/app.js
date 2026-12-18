@@ -66,13 +66,33 @@ function renderLogin(info) {
   $('app').innerHTML = `<div class="hero"><div class="card"><h1><span class="ball"></span>Pokemoon</h1>
   <div class="mascots"><img src="${spr(1)}" alt=""><img src="${spr(4)}" alt=""><img src="${spr(7)}" alt=""></div>
   <p class="muted">Capture, crie e batalhe com seus amigos. O jogo continua treinando mesmo com o app fechado.</p>
+  <div class="oauth"><button id="guest">${guestCreds() ? 'Continuar como convidado' : 'Jogar como convidado'}</button></div>
+  <div class="or">ou entre com uma conta</div>
   <div class="oauth"><button class="g" data-oauth="google">${GSVG}Entrar com Google</button><button class="d" data-oauth="discord">${DSVG}Entrar com Discord</button></div>
   <div class="or">ou receba um link por e-mail</div>
   <form id="mail"><input type="email" id="email" required placeholder="seu@email.com" autocomplete="email"><div class="row"><button>Enviar link de acesso</button></div></form>
   ${info ? `<p class="ok">${esc(info)}</p>` : ''}
+  <details style="margin-top:12px;text-align:left"><summary class="muted">Tenho um código de convidado</summary><textarea id="gin" placeholder="Cole o código do backup"></textarea><div class="row"><button class="sec" id="gres">Entrar com o código</button></div></details>
   <p class="muted small">Projeto de fã, sem fins lucrativos. Pokémon é marca da Nintendo/Game Freak.</p></div></div>`;
   document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: location.origin + location.pathname } }); if (error) toast(error.message, true); });
+  $('guest').onclick = guestLogin;
+  $('gres').onclick = () => { try { const c = JSON.parse(atob($('gin').value.trim())); if (!c.email || !c.password) throw 0; localStorage.setItem('pkm-guest', JSON.stringify(c)); guestLogin(); } catch { toast('Código inválido.', true); } };
   $('mail').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.signInWithOtp({ email: $('email').value.trim(), options: { emailRedirectTo: location.origin + location.pathname } }); if (error) toast(error.message, true); else renderLogin('Pronto! Abra o link que chegou no seu e-mail.'); };
+}
+const guestCreds = () => { try { return JSON.parse(localStorage.getItem('pkm-guest') || 'null'); } catch { return null; } };
+async function guestLogin() {
+  const b = $('guest'); if (b) { b.disabled = true; b.textContent = 'Entrando…'; }
+  try {
+    let c = guestCreds();
+    if (!c) {
+      const { data, error } = await sb.functions.invoke('guest', { body: {} });
+      let r = data; if (error) { try { r = await error.context.json(); } catch { r = null; } }
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Não deu pra criar o convidado.');
+      c = { email: r.email, password: r.password }; try { localStorage.setItem('pkm-guest', JSON.stringify(c)); } catch {}
+    }
+    const { error } = await sb.auth.signInWithPassword(c);
+    if (error) { try { localStorage.removeItem('pkm-guest'); } catch {} throw error; }
+  } catch (e) { toast(e.message || 'Falhou.', true); if (b) { b.disabled = false; b.textContent = 'Jogar como convidado'; } }
 }
 async function renderCreate() {
   $('app').innerHTML = `<div class="hero"><div class="card"><h1><span class="ball"></span>Novo treinador</h1>
@@ -387,7 +407,8 @@ async function profileModal(uid) {
   <div class="row">${!locked(2) && (t.defense || []).length >= 4 ? `<button data-chal="${t.id}">Desafiar no PvP</button>` : ''}<button class="sec" data-close>Fechar</button></div>`, e => { const b = e.target.closest('[data-chal]'); if (b) challenge(b.dataset.chal); });
 }
 T.config = () => `<div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
-<div class="card"><h3>Conta</h3><p class="muted">Logado como ${esc(session && session.user ? session.user.email || session.user.user_metadata?.full_name || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
+<div class="card"><h3>Conta</h3><p class="muted">${session && session.user && session.user.user_metadata?.guest ? 'Conta de convidado: o acesso fica salvo neste aparelho e neste navegador. Se limpar os dados do navegador ou trocar de aparelho, use o Backup abaixo.' : 'Logado como ' + esc(session && session.user ? session.user.email || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
+${session && session.user && session.user.user_metadata?.guest ? `<div class="card"><h3>Backup do convidado</h3><p class="muted">Guarde esse código num lugar seguro. Pra entrar em outro aparelho, cole ele lá na tela de login.</p><textarea readonly id="gcode">${esc(btoa(JSON.stringify(guestCreds() || {})))}</textarea></div>` : ''}
 <div class="card"><h3>Sobre</h3><p class="muted">Pokemoon é um projeto de fã, sem fins lucrativos, feito pra jogar entre amigos. Dados e imagens da PokéAPI. Pokémon é marca da Nintendo, Creatures e Game Freak.</p><p class="muted">Instale como app: no celular, use "Adicionar à tela inicial" no menu do navegador.</p></div>`;
 
 async function afterTab() {
