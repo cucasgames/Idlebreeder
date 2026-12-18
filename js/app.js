@@ -7,7 +7,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: tr
 const TC = {normal:'#9a9a78',fire:'#ee7b30',water:'#5a8ef0',electric:'#d9b000',grass:'#5fb846',ice:'#6ec2c2',fighting:'#c03028',poison:'#9a40a0',ground:'#c09848',flying:'#8f80e8',psychic:'#f05080',bug:'#98a820',rock:'#b09838',ghost:'#6a5898',dragon:'#6a38f0',dark:'#6a5848',steel:'#9090b0',fairy:'#e08cb0'};
 const TPT = {normal:'Normal',fire:'Fogo',water:'Água',electric:'Elétrico',grass:'Planta',ice:'Gelo',fighting:'Lutador',poison:'Veneno',ground:'Terra',flying:'Voador',psychic:'Psíquico',bug:'Inseto',rock:'Pedra',ghost:'Fantasma',dragon:'Dragão',dark:'Sombrio',steel:'Aço',fairy:'Fada'};
 const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
-const NO = [1, 2, 5, 3, 4]; const natMod = n => { const u = NO[Math.floor(n / 5)], d = NO[n % 5]; return u === d ? [0, 0] : [u, d]; };
+const NO = [1, 2, 5, 3, 4]; const natMod = n => { const u = NO[Math.floor(n / 5)], d = NO[n % 5]; return u === d ? [-1, -1] : [u, d]; };
 const SL = ['HP', 'Ataque', 'Defesa', 'Atq. Esp', 'Def. Esp', 'Veloc.'];
 const BALLS = [{ k: 'poke', n: 'Pokébola', p: 20, m: 1 }, { k: 'great', n: 'Grande Bola', p: 60, m: 1.5 }, { k: 'ultra', n: 'Ultra Bola', p: 120, m: 2 }];
 const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 40000, b: 1 } };
@@ -115,7 +115,7 @@ function render() {
   if (!ST) return; if (!$('scene')) shell();
   const me = ST.me;
   $('hC').textContent = '₽ ' + fmt(me.coins); $('hB').innerHTML = '<span class="ball"></span>' + ballCount(); $('hF').textContent = '✦ ' + me.frag;
-  $('balls').innerHTML = BALLS.map(b => `<button class="${me.ball === b.k ? 'on' : ''}" data-ball="${b.k}" aria-pressed="${me.ball === b.k}"><span class="ball ${b.k}"></span>${me.balls[b.k]}<small>×${b.m}</small></button>`).join('');
+  $('balls').innerHTML = BALLS.map(b => `<button class="${me.ball === b.k ? 'pick' : ''}" data-ball="${b.k}" aria-pressed="${me.ball === b.k}"><span class="ball ${b.k}"></span>${me.balls[b.k]}<small>×${b.m}</small></button>`).join('');
   $('filt').textContent = filtTxt();
   const J = ST.journey.flatMap(c => c.routes); let shown = false;
   $('routes').innerHTML = J.map(r => { if (!r.open && shown) return ''; if (!r.open) shown = true; return `<button class="sec sm ${r.gi === me.route ? 'on' : ''}" data-r="${r.gi}" ${r.open ? '' : 'disabled'}>${r.open ? '' : '🔒 '}${esc(r.n)} · ${r.min}-${r.max}</button>`; }).join('');
@@ -171,7 +171,7 @@ function filterModal() {
   modal(`<h2>Filtro de captura</h2><p class="muted">Shinies e lendários são sempre capturados com a melhor bola. Pro resto, o time enfraquece sem derrubar e lança a bola escolhida com o HP abaixo de 30%.</p>
   ${o('fOn', 'Captura automática', 'Desligado: só shinies', f.on)}${o('fNovos', 'Espécies novas', 'Que ainda não estão na sua Pokédex', f.novos)}${o('fRaros', 'Raros da rota', 'Os marcados com estrela, mesmo repetidos', f.raros)}${o('fTodos', 'Pegar todos', 'Ignora as outras regras', f.todos)}
   <label class="opt" for="fIv" style="display:block"><b>IV mínimo: <span id="fIvV">${f.iv ? f.iv + '%' : 'desligado'}</span></b><small class="muted">Pega qualquer um com IV igual ou maior</small><input type="range" id="fIv" min="0" max="100" step="5" value="${f.iv}"></label>
-  <label class="f" for="fNat">Natureza específica</label><select id="fNat"><option value="-1">Qualquer</option>${NAT.map((n, i) => `<option value="${i}" ${f.nat === i ? 'selected' : ''}>${n}${natMod(i)[0] ? ` (+${SL[natMod(i)[0]]}, −${SL[natMod(i)[1]]})` : ''}</option>`).join('')}</select>
+  <label class="f" for="fNat">Natureza específica</label><select id="fNat"><option value="-1">Qualquer</option>${NAT.map((n, i) => `<option value="${i}" ${f.nat === i ? 'selected' : ''}>${n}${natMod(i)[0] > 0 ? ` (+${SL[natMod(i)[0]]}, −${SL[natMod(i)[1]]})` : ''}</option>`).join('')}</select>
   <div class="row"><button id="fOk">Salvar</button><button class="sec" data-close>Cancelar</button></div>`);
   $('fIv').oninput = e => $('fIvV').textContent = +e.target.value ? e.target.value + '%' : 'desligado';
   $('fOk').onclick = () => { api('filter', { filter: { on: $('fOn').checked, novos: $('fNovos').checked, raros: $('fRaros').checked, todos: $('fTodos').checked, iv: +$('fIv').value, nat: +$('fNat').value } }); closeM(); };
@@ -186,7 +186,7 @@ function monDetail(id) {
   const m = byId(id); if (!m) return; const [nu, nd] = natMod(m.nat), inT = m.loc === 'team', canMove = ['team', 'box'].includes(m.loc);
   modal(`<img class="big" src="${spr(m.s, m.sh)}" alt=""><h2 style="text-align:center">${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</h2>
   <p style="text-align:center;margin:4px 0">Nv ${m.lv} · PdP <b>${m.pdp}</b><br>${types(m.t)} ${tierB(m.ivp)}</p>
-  <p class="muted" style="text-align:center;margin:0">Natureza ${NAT[m.nat]}${nu ? ` (+${SL[nu]}, −${SL[nd]})` : ' (neutra)'} · Treinador original: ${esc(m.otn || '?')}${m.ot !== ST.me.uid ? ' (recebido)' : ''}</p>
+  <p class="muted" style="text-align:center;margin:0">Natureza ${NAT[m.nat]}${nu > 0 ? ` (+${SL[nu]}, −${SL[nd]})` : ' (neutra)'} · Treinador original: ${esc(m.otn || '?')}${m.ot !== ST.me.uid ? ' (recebido)' : ''}</p>
   <div class="bar xp" title="XP"><i style="width:${Math.min(100, Math.round((m.xp - m.px) / Math.max(1, m.nx - m.px) * 100))}%"></i></div>
   <div class="stats"><span></span><span class="muted">Valor</span><span class="muted">IV</span><span></span>${m.st.map((v, i) => `<span class="${i === nu ? 'up' : i === nd ? 'dn' : ''}">${SL[i]}</span><b>${v}</b><div class="bar"><i style="width:${m.iv[i] / 31 * 100}%;background:${m.iv[i] === 31 ? 'var(--gold)' : 'var(--blue)'}"></i></div><span>${m.iv[i]}/31</span>`).join('')}</div>
   <div class="moves">${m.mv.map(x => `<div><b>${esc(x.n)}</b><br>${types([x.t])} <span class="muted">Poder ${x.p || '?'}</span></div>`).join('')}</div>
