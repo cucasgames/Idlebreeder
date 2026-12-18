@@ -10,10 +10,10 @@ const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relax
 const NO = [1, 2, 5, 3, 4]; const natMod = n => { const u = NO[Math.floor(n / 5)], d = NO[n % 5]; return u === d ? [-1, -1] : [u, d]; };
 const SL = ['HP', 'Ataque', 'Defesa', 'Atq. Esp', 'Def. Esp', 'Veloc.'];
 const BALLS = [{ k: 'poke', n: 'Pokébola', p: 20, m: 1 }, { k: 'great', n: 'Grande Bola', p: 60, m: 1.5 }, { k: 'ultra', n: 'Ultra Bola', p: 120, m: 2 }];
-const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 0, b: 1 } };
+const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 0, b: 1 }, ticket: { n: 'Ticket de Raid', d: 'Entrada pra uma raid (preço provisório)', p: 1500, stack: true, b: 8 } };
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
 const spr = (s, sh, back) => `${SPR}${back ? 'back/' : ''}${sh ? 'shiny/' : ''}${s}.png`;
-const LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, EGG_FEE = 200, FRAG_COST = 10, RAID_PER_DAY = 3;
+const LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, EGG_FEE = 200, FRAG_PER_TICKET = 10;
 
 /* ================= utilidades ================= */
 const $ = id => document.getElementById(id);
@@ -109,7 +109,7 @@ async function renderCreate() {
 /* ================= layout ================= */
 const TABS = [
   ['jornada', 'Jornada', 0], ['time', 'Time', 0], ['caixa', 'Caixa', 0], ['dex', 'Pokédex', 0], ['creche', 'Creche', 1], ['loja', 'Loja', 0],
-  ['mercado', 'Mercado', 2], ['trocas', 'Trocas', 2], ['pvp', 'PvP', 2], ['raid', 'Raids', 2], ['ranking', 'Ranking', 0], ['chat', 'Chat', 0], ['perfil', 'Perfil', 0], ['config', 'Ajustes', 0]];
+  ['mercado', 'Mercado', 2], ['trocas', 'Trocas', 2], ['pvp', 'PvP', 2], ['raid', 'Raids', 8], ['ranking', 'Ranking', 0], ['chat', 'Chat', 0], ['perfil', 'Perfil', 0], ['config', 'Ajustes', 0]];
 const ICON = { jornada: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/>', loja: '<path d="M4 7h16l-1.5 12h-13z"/><path d="M9 7a3 3 0 0 1 6 0"/>', social: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 20c0-2.5 1.5-4.5 4-4.5"/>', mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>' };
 const BOTTOM = [['jornada', 'Jornada'], ['time', 'Time'], ['loja', 'Loja'], ['social', 'Social'], ['mais', 'Mais']];
 const GROUP = { social: ['mercado', 'trocas', 'pvp', 'raid', 'ranking', 'chat'], mais: ['dex', 'creche', 'caixa', 'perfil', 'config'] };
@@ -223,7 +223,7 @@ function monDetail(id) {
 }
 
 /* ================= abas ================= */
-function lockedCard(n, what) { return `<div class="card empty"><span class="ball big"></span><h3>${what}</h3><p class="muted">Abre com ${n} insígnia${n > 1 ? 's' : ''}. Vença ${n === 1 ? 'o Brock em Pewter' : 'a Misty em Cerulean'} na aba Jornada.</p></div>`; }
+function lockedCard(n, what) { return `<div class="card empty"><span class="ball big"></span><h3>${what}</h3><p class="muted">${n >= 8 ? 'Abre quando você conquistar todas as 8 insígnias de Kanto. Mais cidades chegam nas próximas atualizações.' : `Abre com ${n} insígnia${n > 1 ? 's' : ''}. Vença ${n === 1 ? 'o Brock em Pewter' : 'a Misty em Cerulean'} na aba Jornada.`}</p></div>`; }
 let tabCache = '';
 function renderTab(force) {
   const tc = $('tabc'); if (!tc || !ST) return;
@@ -248,7 +248,7 @@ T.jornada = () => {
     if (c.gymOpen) h += `<div class="rt"><b>Ginásio de ${esc(c.n)}</b><p class="muted" style="margin:4px 0">${c.gym.tr.map(esc).join(' → ')} → <b>${esc(c.gym.leader)}</b>${c.beat ? ` · revanche com Nv +${c.beat * 10}` : ''}</p><div class="row"><button data-gym="${ci}">${c.beat ? 'Revanche ' + c.beat : 'Entrar no ginásio'}</button></div></div>`;
     h += '</div>';
   });
-  if (badges() >= 1) h += `<div class="card"><h3>Lendários</h3><p class="muted">Fragmentos Lendários caem às vezes nas rotas e nas raids. Você tem <b>${ST.me.frag}</b>. Cada entrada custa ${FRAG_COST}: uma luta só, sem fuga.</p>${ST.legs.map((L, i) => `<div class="rt spread"><div><b>${esc(L.n)}</b><div class="muted">${L.open ? 'Nv ' + L.lv : 'precisa de ' + L.b + ' insígnias'}</div></div>${L.got ? '<span class="ok">✓ Capturado</span>' : L.open ? `<button data-leg="${i}" ${ST.me.frag < FRAG_COST ? 'disabled' : ''}>Entrar (${FRAG_COST} ✦)</button>` : '<span class="muted">🔒</span>'}</div>`).join('')}</div>`;
+  if (badges() >= 8) h += `<div class="card spread"><div><h3>Lendários</h3><p class="muted" style="margin:4px 0 0">Agora eles aparecem nas Raids. Você tem ${ST.me.items.ticket || 0} ticket(s).</p></div><button class="sm" data-tab="raid">Ir pras Raids</button></div>`;
   if (ST.journey.every(c => c.beat)) h += '<div class="card"><b>Fim das cidades desta versão!</b><p class="muted">Mais cidades de Kanto chegam nas próximas atualizações. Até lá: revanches (+10 níveis cada), caça de shiny, IV perfeito na creche, raids e PvP.</p></div>';
   h += `<div class="card log"><h3>Diário</h3><ul>${ST.me.log.map(l => `<li class="k-${esc(l.k)}">${esc(l.txt)} <span class="muted small">· ${ago(l.at)}</span></li>`).join('') || '<li class="muted">Nada ainda.</li>'}</ul></div>`;
   return h;
@@ -282,7 +282,7 @@ T.creche = () => {
 };
 T.loja = () => `<p class="muted">Você tem <b>${fmt(ST.me.coins)}₽</b>.</p>` + BALLS.map(b => `<div class="card shop"><div><span class="ball ${b.k}"></span><div><b>${b.n}</b><div class="muted">Você tem ${ST.me.balls[b.k]} · chance ×${b.m}</div></div></div><div class="row" style="margin:0;flex:none">${[1, 10].map(q => `<button class="sm" data-buy="${b.k}" data-q="${q}" ${ST.me.coins < b.p * q ? 'disabled' : ''}>${q}× ${fmt(b.p * q)}₽</button>`).join('')}</div></div>`).join('')
   + Object.entries(ITEMS).map(([k, it]) => { const have = ST.me.items[k] || 0; return `<div class="card shop"><div><div><b>${it.n}</b><div class="muted">${it.d}${it.stack ? ' · você tem ' + have : have ? ' · você já tem' : ' · item permanente'}</div></div></div>${!it.stack && have ? '<span class="ok">✓</span>' : !it.p ? '<span class="pill">Raríssimo: só em raids</span>' : `<button class="sm" data-buy="${k}" data-q="1" ${ST.me.coins < it.p || (it.b && locked(it.b)) ? 'disabled' : ''}>${fmt(it.p)}₽</button>`}</div>`; }).join('')
-  + `<div class="card"><b>Fragmentos Lendários: ${ST.me.frag}</b><div class="muted">Caem às vezes ao vencer nas rotas e nas raids. ${FRAG_COST} abrem a entrada de um lendário (aba Jornada).</div></div>`;
+  + `<div class="card"><b>Fragmentos Lendários: ${ST.me.frag}</b><div class="muted">Caem às vezes ao vencer nas rotas e nas raids. ${FRAG_PER_TICKET} viram 1 Ticket de Raid (aba Raids).</div></div>`;
 
 /* ---- multijogador (dados lidos direto do banco) ---- */
 const cache = {}; const stale = (k, ms) => !cache[k] || Date.now() - cache[k].at > ms;
@@ -365,15 +365,15 @@ function defenseModal() {
   draw();
 }
 T.raid = () => {
-  if (locked(2)) return lockedCard(2, 'Raids');
-  return lazy('raid', async () => { let { data: r } = await sb.from('raids').select('*').order('id', { ascending: false }).limit(1); let raid = r && r[0]; if (!raid || new Date(raid.ends_at) < new Date()) { const res = await api('raidInfo', {}, true); raid = res.raidInfo; } const { data: board } = await sb.from('raid_board').select('*').eq('raid_id', raid.id).order('dmg', { ascending: false }).limit(50); return { raid, board: board || [] }; }, d => {
-    const r = d.raid, day = new Date().toISOString().slice(0, 10), used = ST.me.raid && ST.me.raid.day === day ? ST.me.raid.n : 0, pct = r.hp / r.max_hp * 100;
-    return `<div class="card" style="text-align:center"><h2>Chefe da semana: ${esc(r.name)}</h2><img class="big" src="${spr(r.species)}" alt="" style="width:160px;height:160px;image-rendering:pixelated"><p class="muted">Nv ${r.level} · termina em ${Math.max(0, Math.ceil((new Date(r.ends_at) - Date.now()) / 864e5))} dia(s)</p>
-    <div class="bar big"><i style="width:${pct}%;background:${pct > 50 ? 'var(--ok)' : pct > 20 ? 'var(--warn)' : 'var(--bad)'}"></i></div><p><b>${fmt(r.hp)}</b> / ${fmt(r.max_hp)} HP</p>
-    ${r.hp > 0 ? `<button data-raid ${used >= RAID_PER_DAY ? 'disabled' : ''}>Atacar com seu time (${RAID_PER_DAY - used}/${RAID_PER_DAY} hoje)</button>` : '<p class="ok">Derrotado! Novo chefe na próxima semana.</p>'}
-    <p class="muted">Cada ataque dá moedas pelo dano causado e chance de Fragmento Lendário.</p></div>
-    <div class="card"><div class="spread"><h3>Placar do grupo</h3><button class="sec sm" data-refresh="raid">Atualizar</button></div>${d.board.map((b, i) => `<div class="rank ${b.user_id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><span></span><b>${esc(b.name)}</b><span>${fmt(b.dmg)} <span class="muted small">(${b.hits}×)</span></span></div>`).join('') || '<p class="muted">Ninguém atacou ainda.</p>'}</div>`;
-  }, 20000);
+  if (locked(8)) return lockedCard(8, 'Raids');
+  const t = ST.me.items.ticket || 0, fr = ST.me.frag;
+  const stars = n => '★'.repeat(n);
+  const card = R => `<div class="li"><img src="${spr(R.id)}" alt=""><div class="grow"><b>${esc(dexNames[R.id] ? dexNames[R.id].n : R.k[0].toUpperCase() + R.k.slice(1))} ${R.leg ? '<span class="badge">Lendário</span>' : ''}</b><span class="muted small"><span class="star">${stars(R.tier)}</span> · Nv ${R.lv}${R.open ? '' : ' · precisa de ' + R.b + ' insígnias'}</span></div>${R.open ? `<button class="sm" data-raid="${R.k}" ${t ? '' : 'disabled'}>Enfrentar</button>` : '<span class="muted">🔒</span>'}</div>`;
+  return `<div class="card"><div class="spread"><div><h3>Raids</h3><p class="muted" style="margin:4px 0 0">Enfrente um chefe forte com o seu time. Vencendo, você tem 5 Bolas de Raid pra tentar a captura. Shiny na chance normal.</p></div></div>
+  <div class="row"><span class="pill">🎟️ ${t} ticket${t === 1 ? '' : 's'}</span><span class="pill">✦ ${fr} fragmentos</span></div>
+  <div class="row"><button class="sec sm" id="fragT" ${fr >= FRAG_PER_TICKET ? '' : 'disabled'}>Trocar ${FRAG_PER_TICKET} fragmentos por 1 ticket</button><button class="sec sm" data-tab="loja">Comprar tickets</button></div></div>
+  <div class="card"><h3>Lendários</h3><p class="muted">Bem mais fortes. Chance de captura baixa por bola.</p><div class="list">${ST.raids.filter(R => R.leg).map(card).join('')}</div></div>
+  <div class="card"><h3>Chefes</h3><p class="muted">Mais fáceis, boas pra moedas, fragmentos e pra tentar o raríssimo Laço do Destino.</p><div class="list">${ST.raids.filter(R => !R.leg).map(card).join('')}</div></div>`;
 };
 let rk = 'elo';
 T.ranking = () => lazy('trainers', trainers, list => {
@@ -395,7 +395,7 @@ T.perfil = () => {
   return `<div class="card" style="text-align:center"><img src="${spr(team()[0] ? team()[0].s : 25, team()[0] && team()[0].sh)}" alt="" style="width:120px;height:120px;image-rendering:pixelated"><h2>${esc(me.name)}</h2><p class="muted">ID ${esc(me.tid)}</p>
   <div class="row" style="justify-content:center">${ST.journey.filter(c => c.beat).map(c => `<span class="badge">${esc(c.badge)}</span>`).join('') || '<span class="muted">Sem insígnias ainda</span>'}</div></div>
   <div class="card"><div class="list">
-  ${[['Pokédex de Kanto', me.kanto + '/151'], ['Pokémon', own.length], ['Shinies', own.filter(m => m.sh).length], ['Vitórias nas rotas', fmt(me.stats.wins)], ['Capturas', fmt(me.stats.caught)], ['Ovos chocados', fmt(me.stats.hatched)], ['PvP', `${me.elo} pts · ${me.pvp[0]}V ${me.pvp[1]}D`], ['Lendários', Object.keys(me.legs).length]].map(([a, b]) => `<div class="li"><div class="grow"><b>${a}</b></div><span>${b}</span></div>`).join('')}</div></div>
+  ${[['Pokédex de Kanto', me.kanto + '/151'], ['Pokémon', own.length], ['Shinies', own.filter(m => m.sh).length], ['Vitórias nas rotas', fmt(me.stats.wins)], ['Capturas', fmt(me.stats.caught)], ['Ovos chocados', fmt(me.stats.hatched)], ['PvP', `${me.elo} pts · ${me.pvp[0]}V ${me.pvp[1]}D`], ['Lendários', own.filter(m => [144, 145, 146, 150, 151].includes(m.s)).length]].map(([a, b]) => `<div class="li"><div class="grow"><b>${a}</b></div><span>${b}</span></div>`).join('')}</div></div>
   <div class="card"><h3>Mais fortes</h3><div class="grid">${best.map(m => monCard(m)).join('')}</div></div>`;
 };
 async function profileModal(uid) {
@@ -434,10 +434,12 @@ async function onTabClick(e) {
   if ((b = c('[data-chal]'))) return challenge(b.dataset.chal);
   if ((b = c('[data-prof]'))) return profileModal(b.dataset.prof);
   if ((b = c('[data-rk]'))) { rk = b.dataset.rk; return renderTab(true); }
-  if ((b = c('[data-raid]'))) { const r = await api('raid'); if (r.ok) { inval('raid'); renderTab(true); } return; }
+  if ((b = c('[data-raid]'))) return api('raid', { k: b.dataset.raid });
+  if ((b = c('[data-tab]'))) return go(b.dataset.tab);
   if ((b = c('[data-replay]'))) { const x = (cache.battles || []).find(y => y.id === +b.dataset.replay); if (x) replay({ title: `${x.a_name} vs ${x.b_name}`, win: x.a === ST.me.uid ? x.winner : 3 - x.winner, log: x.log }); return; }
   if ((b = c('[data-theme]'))) { try { localStorage.setItem('pkm-theme', b.dataset.theme); } catch {} applyTheme(b.dataset.theme); return renderTab(true); }
   if (t.id === 'defEdit') return defenseModal();
+  if (t.id === 'fragT') return api('fragTicket');
   if (t.id === 'dcIn') return api('dcPut', { id: $('dcSel').value });
   if (t.id === 'logout') { await sb.auth.signOut(); location.reload(); }
 }

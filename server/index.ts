@@ -36,7 +36,7 @@ async function load(uid: string) {
   const { data: rows, error: e2 } = await db.from('pokemon').select('*').eq('owner', uid); if (e2) throw e2;
   const game = E.makeGame(D);
   const G: any = { uid, prof, p: prof.state, ver: prof.ver, inbox: Number(prof.inbox_coins) || 0, mons: rows.map(fromRow), now: Date.now(), events: [], feed: [], game };
-  G.p.coins += G.inbox;
+  G.p.coins += G.inbox; G.p.items = G.p.items || {}; if (G.p.items.ticket == null) G.p.items.ticket = E.TICKET_START;
   G.before = new Map(rows.map((r: any) => [r.id, JSON.stringify(toRowLite(r))]));
   for (const m of G.mons) { G.p.caught[m.species] = 1; G.p.seen[m.species] = 1; }
   return G;
@@ -65,7 +65,7 @@ async function state(G: any, extra: any = {}) {
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
       kanto: g.kanto(p), rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
-    mons: G.mons.map((m: any) => g.view(m)), journey: g.journey(p), legs: E.LEGS.map(L => ({ ...L, got: !!(p.legs || {})[L.k], open: g.badges(p) >= L.b })), ...extra };
+    mons: G.mons.map((m: any) => g.view(m)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.badges(p) >= R.b })), ...extra };
 }
 
 /* ---------- ações ---------- */
@@ -73,15 +73,6 @@ const B = (G: any, n: number, what: string) => { if (G.game.badges(G.p) < n) fai
 const mine = (G: any, id: string) => G.mons.find((m: any) => m.id === id && ['team', 'box', 'dc'].includes(m.loc)) || fail('Pokémon não encontrado.');
 const teamOf = (G: any) => G.game.team(G);
 function reorder(G: any) { teamOf(G).forEach((m: any, i: number) => m.pos = i); }
-
-async function currentRaid() {
-  const now = new Date();
-  const { data } = await db.from('raids').select('*').gt('ends_at', now.toISOString()).order('id', { ascending: false }).limit(1);
-  if (data && data[0]) return data[0];
-  const wk = Math.floor(now.getTime() / (7 * 864e5)), [sp, nm] = E.RAID_BOSSES[wk % E.RAID_BOSSES.length];
-  const ends = new Date((wk + 1) * 7 * 864e5).toISOString();
-  const { data: r, error } = await db.from('raids').insert({ species: sp, name: nm, level: 70, max_hp: 40000, hp: 40000, ends_at: ends }).select().single(); if (error) throw error; return r;
-}
 
 async function handle(uid: string, body: any) {
   const a = body.action;
@@ -158,17 +149,15 @@ async function handle(uid: string, body: any) {
       extra.battle = { title: `Você vs ${op.name}`, win: res.win, log: res.log, elo: d }; break;
     }
     case 'raid': {
-      B(G, 2, 'A raid'); const day = new Date().toISOString().slice(0, 10); if (p.raid.day !== day) p.raid = { day, n: 0 };
-      if (p.raid.n >= E.RAID_PER_DAY) fail(`Você já atacou ${E.RAID_PER_DAY} vezes hoje.`);
-      const r = await currentRaid(); if (r.hp <= 0) fail('O chefe desta semana já foi derrotado! Volte semana que vem.');
-      const res = await g.raidFight(G, r); const { data: left } = await db.rpc('raid_damage', { rid: r.id, amount: res.dmg });
-      await db.from('raid_hits').insert({ raid_id: r.id, user_id: uid, name: p.name, dmg: res.dmg }); p.raid.n++;
-      const c = Math.min(3000, Math.round(res.dmg / 3)), fr = Math.random() < .3; p.coins += c; if (fr) p.frag++;
-      const knot = !p.items.knot && Math.random() < E.KNOT_DROP; if (knot) { p.items.knot = 1; G.feed.push({ kind: 'item', text: `${p.name} encontrou o raríssimo Laço do Destino na raid!`, species: r.species, shiny: false }); }
-      g.event(G, `Raid: ${res.dmg} de dano em ${r.name}. +${c}₽${fr ? ' +1 Fragmento' : ''}${knot ? ' · LAÇO DO DESTINO!' : ''}`, knot ? 'shiny' : 'raid');
-      if (left === 0) G.feed.push({ kind: 'raid', text: `${p.name} deu o golpe final em ${r.name}!`, species: r.species, shiny: false });
-      extra.battle = { title: 'Raid: ' + r.name, win: 1, log: res.log, dmg: res.dmg }; break;
+      B(G, 8, 'A raid'); const R = E.RAIDS.find(x => x.k === body.k); if (!R) fail('Raid inválida.'); if (g.badges(p) < R.b) fail(`Essa raid precisa de ${R.b} insígnias.`);
+      if (!(p.items.ticket > 0)) fail('Você não tem Ticket de Raid.'); p.items.ticket--;
+      const res = await g.raidFight(G, R);
+      const c = res.beat ? 150 * R.tier : 30 * R.tier, fr = res.beat && Math.random() < .3; p.coins += c; if (fr) p.frag++;
+      const knot = res.beat && !p.items.knot && Math.random() < E.KNOT_DROP; if (knot) { p.items.knot = 1; G.feed.push({ kind: 'item', text: `${p.name} encontrou o raríssimo Laço do Destino na raid!`, species: R.id, shiny: false }); }
+      g.event(G, `Raid de ${E.cap(R.k)}: ${res.beat ? 'vitória' : 'derrota'}. +${c}₽${fr ? ' +1 Fragmento' : ''}${knot ? ' · LAÇO DO DESTINO!' : ''}`, knot ? 'shiny' : res.beat ? 'win' : 'lose');
+      extra.battle = { title: res.title, win: res.win, log: res.log }; break;
     }
+    case 'fragTicket': { if (p.frag < E.FRAG_PER_TICKET) fail(`Precisa de ${E.FRAG_PER_TICKET} fragmentos.`); p.frag -= E.FRAG_PER_TICKET; p.items.ticket = (p.items.ticket || 0) + 1; g.event(G, `Trocou ${E.FRAG_PER_TICKET} fragmentos por 1 Ticket de Raid`, 'shop'); break; }
     case 'list': {
       B(G, 2, 'O mercado'); const m = mine(G, body.id), price = Math.round(+body.price);
       if (!(price >= 10 && price <= 10_000_000)) fail('Preço entre 10 e 10.000.000₽.');
@@ -213,7 +202,6 @@ async function handle(uid: string, body: any) {
       await db.from('chat').insert({ user_id: uid, name: p.name, text }); break;
     }
     case 'dex': { const out: any = {}; for (let i = 1; i <= E.MAXDEX; i++) { const d: any = MEM.get('mon:' + i); if (d) out[i] = { n: E.cap(d.n), t: d.t }; } extra.dex = out; break; }
-    case 'raidInfo': { extra.raidInfo = await currentRaid(); break; }
     default: fail('Ação desconhecida.');
   }
   if (!G.saved) await save(G);

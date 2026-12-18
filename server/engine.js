@@ -3,7 +3,7 @@ export const MAXDEX = 151, BASE_SHINY = 4096;
 export const ENC_MS = 8000, OFFLINE_CAP = 8 * 3600e3, REST_MS = 20000;
 export const CATCH_HP = 0.3, CATCH_DIFF = 0.55, FLEE = 0.12, FRAG_DROP = 0.03;
 export const EGG_FEE = 200, LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, INCUB = 4, FRAG_COST = 10;
-export const MARKET_TAX = 0.07, RAID_PER_DAY = 3, KNOT_DROP = 0.005;
+export const MARKET_TAX = 0.07, KNOT_DROP = 0.005, TICKET_START = 3, FRAG_PER_TICKET = 10;
 
 export const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
 const NO = [1, 2, 5, 3, 4];
@@ -17,6 +17,7 @@ export const ITEMS = {
   stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true },
   ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000 },
   knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3. Raríssimo: só cai em raids', p: 0 },
+  ticket: { n: 'Ticket de Raid', d: 'Entrada pra uma raid. Preço provisório', p: 1500, stack: true },
 };
 
 export const CITIES = [
@@ -41,7 +42,9 @@ export const LEGS = [
   { k: 'articuno', n: 'Ilhas Seafoam', id: 144, lv: 50, b: 5 },
   { k: 'moltres', n: 'Estrada Vitória', id: 146, lv: 50, b: 8 },
   { k: 'mewtwo', n: 'Caverna Cerulean', id: 150, lv: 70, b: 9 }];
-export const RAID_BOSSES = [[143, 'Snorlax'], [130, 'Gyarados'], [149, 'Dragonite'], [131, 'Lapras'], [59, 'Arcanine'], [94, 'Gengar'], [112, 'Rhydon'], [65, 'Alakazam']];
+export const RAIDS = [
+  { k: 'arcanine', id: 59, lv: 45, b: 8, tier: 2 }, { k: 'gengar', id: 94, lv: 45, b: 8, tier: 2 }, { k: 'lapras', id: 131, lv: 48, b: 8, tier: 3 }, { k: 'gyarados', id: 130, lv: 48, b: 8, tier: 3 }, { k: 'snorlax', id: 143, lv: 50, b: 8, tier: 3 },
+  { k: 'zapdos', id: 145, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'articuno', id: 144, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'moltres', id: 146, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'mewtwo', id: 150, lv: 75, b: 8, tier: 6, leg: 1 }];
 const CNT = { 1: 4, 4: 7, 7: 1 };
 export const STARTERS = [1, 4, 7];
 
@@ -355,19 +358,34 @@ export function makeGame(D) {
     for (const m of [...mine, ...theirsAll]) await prep(m); await loadMoves([...mine, ...theirsAll]);
     const theirs = aiPick(theirsAll, mine); return sim(mine, theirs);
   }
-  async function raidFight(G, boss) {
-    await prepAll(G); const B = await tMon(boss.species, 40, 31); B.max = B.hp = 1e9; await loadMoves([B]);
-    const tm = team(G).map(m => ({ ...m, hp: m.max })), log = []; let dmg = 0;
-    const F = (t, a) => log.push({ t, a: snap(a), b: { s: B.species, sh: false, hp: Math.max(0, boss.hp - dmg), max: boss.max_hp, lv: boss.level, n: name(B) } });
-    F(`${name(B)} Nv ${boss.level} apareceu! Ataquem!`, tm[0]);
-    for (let turn = 0; turn < 30; turn++) {
-      const A = tm.find(m => m.hp > 0); if (!A) break;
-      const h = attack(A, B); dmg += h.dmg; F(`${name(A)} usou ${cap(h.mv)}: ${h.dmg} de dano.${effTxt(h)}`, A);
-      if (dmg >= boss.hp) break;
-      const r = attack(B, A); r.dmg = Math.floor(r.dmg * 0.6); A.hp = Math.max(0, A.hp - r.dmg); F(`${name(B)} usou ${cap(r.mv)}.${A.hp <= 0 ? ' ' + name(A) + ' desmaiou!' : ''}`, A);
+  async function raidFight(G, R) {
+    await prepAll(G); const p = G.p;
+    const w = await newMon(R.id, R.lv, { rolls: rolls(p), g: R.leg ? null : undefined }); await loadMoves([w]); p.seen[w.species] = 1;
+    const mult = R.leg ? 5 : 4, BH = { ...w, max: w.max * mult, hp: w.max * mult };
+    const tm = team(G).map(m => ({ ...m, hp: m.max })), log = [];
+    const F = (t, a) => log.push({ t, a: snap(a), b: { s: w.species, sh: !!w.sh, hp: Math.max(0, BH.hp), max: BH.max, lv: w.lv, n: name(w) } });
+    F(`${w.sh ? '✨ SHINY ✨ ' : ''}Raid: ${name(w)} Nv ${w.lv} apareceu!`, tm[0]);
+    let beat = false;
+    for (let turn = 0; turn < 90; turn++) {
+      const A = tm.find(m => m.hp > 0); if (!A) { F('Seu time caiu… o chefe venceu a raid.', null); break; }
+      const h = attack(A, w); BH.hp = Math.max(0, BH.hp - h.dmg); F(`${name(A)} usou ${cap(h.mv)}.${effTxt(h)}`, A);
+      if (BH.hp <= 0) { beat = true; F(`${name(w)} foi derrotado! Hora da captura…`, A); break; }
+      const r = attack(w, A); A.hp = Math.max(0, A.hp - Math.floor(r.dmg * .8)); F(`${name(w)} usou ${cap(r.mv)}.${A.hp <= 0 ? ' ' + name(A) + ' desmaiou!' : effTxt(r)}`, A);
     }
-    log.push({ t: `Seu time causou ${dmg} de dano!`, a: null, b: log[log.length - 1].b });
-    return { dmg, log };
+    if (!beat && tm.some(m => m.hp > 0)) F(`O tempo acabou e ${name(w)} fugiu.`, tm.find(m => m.hp > 0));
+    let caught = null;
+    if (beat) {
+      const chance = R.leg ? .06 : .25;
+      for (let i = 1; i <= 5; i++) {
+        if (Math.random() < chance) { const m = { ...w }; m.hp = m.max; addMon(G, m); p.stats.caught++; caught = m;
+          const nice = m.sh || R.leg || ivp(m) === 100;
+          event(G, `${p.name} pegou ${m.sh ? 'um ' + name(m) + ' SHINY ✨' : R.leg ? name(m) + ', o lendário!' : name(m)} na raid (IV ${ivp(m)}%)`, m.sh ? 'shiny' : 'catch', nice ? m : null);
+          F(`Bola de Raid ${i}/5… Pegou ${name(w)}! (IV ${ivp(w)}%)`, null); break; }
+        F(`Bola de Raid ${i}/5… ${name(w)} escapou!`, null);
+      }
+      if (!caught) F(`${name(w)} fugiu depois da última bola.`, null);
+    }
+    return { title: 'Raid: ' + name(w), win: beat ? 1 : 2, log, beat, caught: !!caught };
   }
 
   /* ---- visão pro cliente ---- */
