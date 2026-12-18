@@ -449,6 +449,34 @@ function onTabInput(e) {
 }
 function reGrid() { const tc = $('tabc'), h = T[tab](), tmp = document.createElement('div'); tmp.innerHTML = h; const a = tc.querySelector('.grid') || tc.querySelectorAll('.list')[tc.querySelectorAll('.list').length - 1], b = tmp.querySelector('.grid') || tmp.querySelectorAll('.list')[tmp.querySelectorAll('.list').length - 1]; if (a && b) a.replaceWith(b); tabCache = h; }
 
+/* ================= anúncios ao vivo ================= */
+let feedSub = null, annQ = [], annOn = false;
+const RARE = ['shiny', 'catch', 'egg', 'item', 'raid', 'badge'];
+function annKind(f) {
+  const t = f.text || '';
+  if (f.kind === 'item') return ['Item raríssimo!', 'gold'];
+  if (f.shiny) return ['✨ Shiny!', 'gold'];
+  if (/lendário/i.test(t)) return ['Lendário!', 'purple'];
+  if (/IV 100%/.test(t)) return ['IV perfeito!', 'pink'];
+  if (f.kind === 'badge') return ['Nova insígnia!', 'blue'];
+  if (f.kind === 'raid') return ['Raid!', 'red'];
+  return ['Novidade', 'blue'];
+}
+function announce(f) { if (!RARE.includes(f.kind)) return; annQ.push(f); if (!annOn) nextAnn(); }
+function nextAnn() {
+  const f = annQ.shift(); if (!f) { annOn = false; return; } annOn = true;
+  const [title, c] = annKind(f), el = document.createElement('div');
+  el.className = 'ann ' + c; el.setAttribute('role', 'status');
+  el.innerHTML = `${f.species ? `<img src="${spr(f.species, f.shiny)}" alt="">` : '<span class="ball big"></span>'}<div><b>${esc(title)}</b><span>${esc(f.text)}</span></div>`;
+  el.onclick = () => { el.remove(); clearTimeout(el._t); nextAnn(); };
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
+  el._t = setTimeout(() => { el.classList.remove('in'); setTimeout(() => { el.remove(); nextAnn(); }, 350); }, 6500);
+}
+function startFeed() {
+  if (feedSub) return;
+  feedSub = sb.channel('feed-live').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feed' }, p => { announce(p.new); inval('feed'); if (tab === 'ranking') afterTab(); }).subscribe();
+}
+
 /* ================= ciclo ================= */
 let pollT = null;
 function startPoll() { clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible' && session && ST) api('sync', {}, true); }, 5000); }
@@ -457,7 +485,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 async function boot(s) {
   session = s;
   if (!s) { ST = null; clearInterval(pollT); return renderLogin(); }
-  const r = await api('sync'); if (r && r.ok && !r.needsTrainer) { startPoll(); api('dex', {}, true).then(x => { if (x.dex) dexNames = x.dex; }); }
+  const r = await api('sync'); if (r && r.ok && !r.needsTrainer) { startPoll(); startFeed(); api('dex', {}, true).then(x => { if (x.dex) dexNames = x.dex; }); }
   else if (r && r.needsTrainer) startPoll();
 }
 sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && (!session || session.user.id !== s.user.id)) boot(s); if (ev === 'SIGNED_OUT') boot(null); if (ev === 'TOKEN_REFRESHED') session = s; });
