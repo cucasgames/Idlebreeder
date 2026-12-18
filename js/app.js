@@ -1,0 +1,444 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+
+/* ================= constantes ================= */
+const TC = {normal:'#9a9a78',fire:'#ee7b30',water:'#5a8ef0',electric:'#d9b000',grass:'#5fb846',ice:'#6ec2c2',fighting:'#c03028',poison:'#9a40a0',ground:'#c09848',flying:'#8f80e8',psychic:'#f05080',bug:'#98a820',rock:'#b09838',ghost:'#6a5898',dragon:'#6a38f0',dark:'#6a5848',steel:'#9090b0',fairy:'#e08cb0'};
+const TPT = {normal:'Normal',fire:'Fogo',water:'Água',electric:'Elétrico',grass:'Planta',ice:'Gelo',fighting:'Lutador',poison:'Veneno',ground:'Terra',flying:'Voador',psychic:'Psíquico',bug:'Inseto',rock:'Pedra',ghost:'Fantasma',dragon:'Dragão',dark:'Sombrio',steel:'Aço',fairy:'Fada'};
+const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
+const NO = [1, 2, 5, 3, 4]; const natMod = n => { const u = NO[Math.floor(n / 5)], d = NO[n % 5]; return u === d ? [0, 0] : [u, d]; };
+const SL = ['HP', 'Ataque', 'Defesa', 'Atq. Esp', 'Def. Esp', 'Veloc.'];
+const BALLS = [{ k: 'poke', n: 'Pokébola', p: 20, m: 1 }, { k: 'great', n: 'Grande Bola', p: 60, m: 1.5 }, { k: 'ultra', n: 'Ultra Bola', p: 120, m: 2 }];
+const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 40000, b: 1 } };
+const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const spr = (s, sh, back) => `${SPR}${back ? 'back/' : ''}${sh ? 'shiny/' : ''}${s}.png`;
+const LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, EGG_FEE = 200, FRAG_COST = 10, RAID_PER_DAY = 3;
+
+/* ================= utilidades ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Number(n || 0).toLocaleString('pt-BR');
+const types = t => (t || []).map(x => `<span class="t" style="background:${TC[x] || '#888'}">${TPT[x] || esc(x)}</span>`).join('');
+const tierOf = p => p === 100 ? ['Perfeito', '#d4a00a'] : p >= 95 ? ['Quase perfeito', '#c0398f'] : p >= 80 ? ['Ótimo', '#6a38f0'] : p >= 60 ? ['Bom', '#2f8ad8'] : ['Comum', '#7a8190'];
+const tierB = p => { const [t, c] = tierOf(p); return `<span class="tier" style="color:${c}">${t} ${p}%</span>`; };
+const gS = g => g === 'F' ? '<span class="fem">♀</span>' : g === 'M' ? '<span class="mal">♂</span>' : '';
+const shS = sh => sh ? '<span class="star">★</span> ' : '';
+const mmss = ms => { ms = Math.max(0, ms); const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000); return m + ':' + String(s).padStart(2, '0'); };
+const ago = t => { const s = Math.round((Date.now() - new Date(t).getTime()) / 1000); return s < 60 ? 'agora' : s < 3600 ? Math.floor(s / 60) + ' min' : s < 86400 ? Math.floor(s / 3600) + ' h' : Math.floor(s / 86400) + ' d'; };
+let toastT; function toast(t, err) { const e = $('toast'); e.textContent = t; e.className = 'show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', 3200); }
+function modal(h, onClick) { $('modal').innerHTML = `<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true">${h}</div></div>`; $('ov').onclick = e => { if (e.target.id === 'ov' || e.target.closest('[data-close]')) return closeM(); onClick && onClick(e); }; }
+function closeM() { $('modal').innerHTML = ''; if (replayT) { clearInterval(replayT); replayT = null; } }
+const theme = () => { try { return localStorage.getItem('pkm-theme') || 'auto'; } catch { return 'auto'; } };
+function applyTheme(t) { if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
+applyTheme(theme());
+
+/* ================= estado ================= */
+let ST = null, session = null, tab = 'jornada', busy = false, queue = Promise.resolve(), offset = 0, lastScene = 0, playT = null, dexNames = {};
+const mons = () => ST ? ST.mons : [];
+const byId = id => mons().find(m => m.id === id);
+const team = () => mons().filter(m => m.loc === 'team').sort((a, b) => a.pos - b.pos);
+const owned = () => mons().filter(m => ['team', 'box', 'dc'].includes(m.loc));
+const badges = () => ST ? ST.me.badges : 0;
+const ballCount = () => ST ? BALLS.reduce((a, b) => a + (ST.me.balls[b.k] || 0), 0) : 0;
+const nowS = () => Date.now() + offset;
+
+/* ================= API ================= */
+function api(action, body = {}, quiet) {
+  const run = async () => {
+    const { data, error } = await sb.functions.invoke('game', { body: { action, ...body } });
+    let res = data;
+    if (error) { try { res = await error.context.json(); } catch { res = { ok: false, error: 'Sem conexão com o servidor.' }; } }
+    if (!res || !res.ok) { if (!quiet) toast((res && res.error) || 'Algo deu errado.', true); if (res && /login/i.test(res.error || '')) await sb.auth.signOut(); return res || { ok: false }; }
+    if (res.needsTrainer) { ST = null; renderCreate(); return res; }
+    if (res.me) { ST = res; offset = res.now - Date.now(); render(); }
+    if (res.summary) showSummary(res.summary);
+    if (res.battle) replay(res.battle);
+    return res;
+  };
+  queue = queue.then(run, run); return queue;
+}
+
+/* ================= login ================= */
+const GSVG = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.9-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
+const DSVG = '<svg viewBox="0 0 24 24" fill="#fff"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2c-.7-.3-1.4-.6-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.8-13.7zM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>';
+function renderLogin(info) {
+  $('app').innerHTML = `<div class="hero"><div class="card"><h1><span class="ball"></span>Pokemoon</h1>
+  <div class="mascots"><img src="${spr(1)}" alt=""><img src="${spr(4)}" alt=""><img src="${spr(7)}" alt=""></div>
+  <p class="muted">Capture, crie e batalhe com seus amigos. O jogo continua treinando mesmo com o app fechado.</p>
+  <div class="oauth"><button class="g" data-oauth="google">${GSVG}Entrar com Google</button><button class="d" data-oauth="discord">${DSVG}Entrar com Discord</button></div>
+  <div class="or">ou receba um link por e-mail</div>
+  <form id="mail"><input type="email" id="email" required placeholder="seu@email.com" autocomplete="email"><div class="row"><button>Enviar link de acesso</button></div></form>
+  ${info ? `<p class="ok">${esc(info)}</p>` : ''}
+  <p class="muted small">Projeto de fã, sem fins lucrativos. Pokémon é marca da Nintendo/Game Freak.</p></div></div>`;
+  document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => { const { error } = await sb.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: location.origin + location.pathname } }); if (error) toast(error.message, true); });
+  $('mail').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.signInWithOtp({ email: $('email').value.trim(), options: { emailRedirectTo: location.origin + location.pathname } }); if (error) toast(error.message, true); else renderLogin('Pronto! Abra o link que chegou no seu e-mail.'); };
+}
+async function renderCreate() {
+  $('app').innerHTML = `<div class="hero"><div class="card"><h1><span class="ball"></span>Novo treinador</h1>
+  <p class="muted">Escolha seu nome e seu primeiro parceiro. IVs, natureza e chance de shiny (1/4096) são sorteados agora.</p>
+  <label class="f" for="tn">Nome de treinador</label><input id="tn" maxlength="16" placeholder="Ex.: Cuca" autocomplete="nickname">
+  <div class="starters">${[[1, 'Bulbasaur', 'grass'], [4, 'Charmander', 'fire'], [7, 'Squirtle', 'water']].map(([s, n, t]) => `<button class="mon" data-st="${s}"><img src="${spr(s)}" alt=""><b>${n}</b>${types([t])}</button>`).join('')}</div>
+  <div class="row"><button id="mk" disabled>Começar jornada</button></div><div class="row"><button class="ghost sm" id="out">Sair</button></div></div></div>`;
+  let st = 0;
+  document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st = +b.dataset.st; document.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('sel', x === b)); $('mk').disabled = false; });
+  $('mk').onclick = async () => { $('mk').disabled = true; const r = await api('create', { name: $('tn').value, starter: st }); if (!r.ok) $('mk').disabled = false; };
+  $('out').onclick = () => sb.auth.signOut();
+}
+
+/* ================= layout ================= */
+const TABS = [
+  ['jornada', 'Jornada', 0], ['time', 'Time', 0], ['caixa', 'Caixa', 0], ['dex', 'Pokédex', 0], ['creche', 'Creche', 1], ['loja', 'Loja', 0],
+  ['mercado', 'Mercado', 2], ['trocas', 'Trocas', 2], ['pvp', 'PvP', 2], ['raid', 'Raids', 2], ['ranking', 'Ranking', 0], ['chat', 'Chat', 0], ['perfil', 'Perfil', 0], ['config', 'Ajustes', 0]];
+const ICON = { jornada: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/>', loja: '<path d="M4 7h16l-1.5 12h-13z"/><path d="M9 7a3 3 0 0 1 6 0"/>', social: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 20c0-2.5 1.5-4.5 4-4.5"/>', mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>' };
+const BOTTOM = [['jornada', 'Jornada'], ['time', 'Time'], ['loja', 'Loja'], ['social', 'Social'], ['mais', 'Mais']];
+const GROUP = { social: ['mercado', 'trocas', 'pvp', 'raid', 'ranking', 'chat'], mais: ['dex', 'creche', 'caixa', 'perfil', 'config'] };
+function shell() {
+  $('app').innerHTML = `<header class="top"><h1 id="home"><span class="ball"></span>Pokemoon</h1><span class="chip" id="hC"></span><span class="chip" id="hB"></span><span class="chip" id="hF" title="Fragmentos Lendários"></span></header>
+  <main><div class="layout"><section class="stage"><div class="scene" id="scene"></div><div class="msg" id="msg"></div>
+  <div class="act" id="balls"></div><button class="sec filt" id="filt"></button><div class="routes" id="routes"></div></section>
+  <section><div class="tabs" id="tabs"></div><div id="tabc"></div></section></div></main>
+  <nav class="bottom" id="bnav"></nav>`;
+  $('home').onclick = () => go('jornada');
+  $('filt').onclick = filterModal;
+  $('balls').onclick = e => { const b = e.target.closest('[data-ball]'); if (b) api('ball', { ball: b.dataset.ball }); };
+  $('routes').onclick = e => { const b = e.target.closest('[data-r]'); if (b && !b.disabled) api('route', { route: +b.dataset.r }); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
+  $('bnav').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b; go(GROUP[k] ? (GROUP[k].includes(tab) ? tab : GROUP[k][0]) : k); };
+  $('tabc').onclick = onTabClick;
+  $('tabc').onsubmit = onTabSubmit;
+  $('tabc').oninput = onTabInput;
+}
+function go(t) { tab = t; renderTab(true); const tb = document.querySelector(`[data-tab="${t}"]`); tb && tb.scrollIntoView({ inline: 'center', block: 'nearest' }); if (t === 'chat') loadChat(); }
+const locked = n => badges() < n;
+function render() {
+  if (!ST) return; if (!$('scene')) shell();
+  const me = ST.me;
+  $('hC').textContent = '₽ ' + fmt(me.coins); $('hB').innerHTML = '<span class="ball"></span>' + ballCount(); $('hF').textContent = '✦ ' + me.frag;
+  $('balls').innerHTML = BALLS.map(b => `<button class="${me.ball === b.k ? 'on' : ''}" data-ball="${b.k}" aria-pressed="${me.ball === b.k}"><span class="ball ${b.k}"></span>${me.balls[b.k]}<small>×${b.m}</small></button>`).join('');
+  $('filt').textContent = filtTxt();
+  const J = ST.journey.flatMap(c => c.routes); let shown = false;
+  $('routes').innerHTML = J.map(r => { if (!r.open && shown) return ''; if (!r.open) shown = true; return `<button class="sec sm ${r.gi === me.route ? 'on' : ''}" data-r="${r.gi}" ${r.open ? '' : 'disabled'}>${r.open ? '' : '🔒 '}${esc(r.n)} · ${r.min}-${r.max}</button>`; }).join('');
+  $('tabs').innerHTML = TABS.map(([k, n, b]) => `<button class="sec sm ${k === tab ? 'on' : ''} ${locked(b) ? 'lock' : ''}" data-tab="${k}">${locked(b) ? '🔒 ' : ''}${n}</button>`).join('');
+  $('bnav').innerHTML = BOTTOM.map(([k, n]) => `<button data-b="${k}" class="${(GROUP[k] ? GROUP[k].includes(tab) : tab === k) ? 'cur' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${n}</button>`).join('');
+  if (me.scene && me.scene.at !== lastScene) { lastScene = me.scene.at; playScene(me.scene); } else if (!me.scene) staticScene();
+  renderTab(false);
+}
+
+/* ================= cena ================= */
+const TH = r => { const R = ST.journey.flatMap(c => c.routes).find(x => x.gi === r); return R ? R.th : 'campo'; };
+function sceneHtml(f, th, label) {
+  const hp = (a, b) => { const p = Math.max(0, Math.round(a / b * 100)); return `<div class="bar"><i style="width:${p}%;background:${p > 50 ? 'var(--ok)' : p > 20 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`; };
+  const W = f.w || f.b, P = f.p || f.a;
+  return `<div class="plat w"></div><div class="plat p"></div>
+  ${W ? `<img class="spr w" id="sW" src="${spr(W.s, W.sh)}" alt="">${W.sh ? '<div class="spark"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>' : ''}<div class="box w"><b>${shS(W.sh)}${esc(W.n)}</b><span class="lv">Nv ${W.lv}</span>${hp(W.hp, W.max)}</div>` : ''}
+  ${P ? `<img class="spr p" id="sP" src="${spr(P.s, P.sh, true)}" alt="" onerror="this.src='${spr(P.s, P.sh)}';this.style.transform='scaleX(-1)'"><div class="box p"><b>${shS(P.sh)}${esc(P.n)}</b><span class="lv">Nv ${P.lv} · ${Math.max(0, P.hp)}/${P.max}</span>${hp(P.hp, P.max)}</div>` : ''}
+  <span class="rname">${esc(label)}</span>`;
+}
+function setScene(f, th, label) { const sc = $('scene'); if (!sc) return; sc.className = 'scene ' + th; sc.innerHTML = sceneHtml(f, th, label); $('msg').textContent = f.t || ''; }
+function staticScene() { const L = team()[0]; const r = ST.journey.flatMap(c => c.routes).find(x => x.gi === ST.me.route); setScene({ t: ST.me.rest > nowS() ? 'Descansando no Centro Pokémon…' : 'Procurando Pokémon na rota…', p: L ? { s: L.s, sh: L.sh, n: L.n, lv: L.lv, hp: L.hp, max: L.max } : null }, TH(ST.me.route), r ? r.n : ''); }
+function playScene(sc) {
+  clearInterval(playT); let i = 0; const fr = sc.frames, r = ST.journey.flatMap(c => c.routes).find(x => x.gi === sc.route), th = TH(sc.route), lab = r ? r.n : '';
+  const step = () => { if (i >= fr.length) { clearInterval(playT); return; } const prev = fr[i - 1], f = fr[i++]; setScene(f, th, lab);
+    if (prev && prev.w && f.w && f.w.hp < prev.w.hp) { const e = $('sW'); e && e.classList.add('hit'); } if (prev && prev.p && f.p && f.p.hp < prev.p.hp) { const e = $('sP'); e && e.classList.add('hit'); } };
+  step(); playT = setInterval(step, Math.max(450, Math.min(900, 7000 / fr.length)));
+}
+let replayT = null;
+function replay(b) {
+  let k = 0; const L = b.log || [];
+  const side = (x, lab, back) => x ? `<div><img src="${spr(x.s, x.sh, back)}" alt="" onerror="this.src='${spr(x.s, x.sh)}'"><br><b>${shS(x.sh)}${esc(x.n)}</b><div class="muted">${esc(lab)} · Nv ${x.lv}</div><div class="bar"><i style="width:${Math.max(0, Math.round(x.hp / x.max * 100))}%"></i></div></div>` : '<div class="muted">—</div>';
+  const frame = () => { const f = L[Math.min(k, L.length - 1)] || { t: '' }, end = k >= L.length - 1;
+    modal(`<h2>${esc(b.title || 'Batalha')}</h2><div class="vs">${side(f.a, 'Você', true)}${side(f.b, 'Oponente')}</div><div class="msg">${esc(f.t)}</div>
+    ${end ? `<h2 style="text-align:center;margin-top:12px">${b.dmg != null ? 'Dano total: ' + fmt(b.dmg) : b.win === 1 ? 'Vitória! 🏆' : 'Derrota…'}${b.elo != null ? ` <span class="pill">${b.elo >= 0 ? '+' : ''}${b.elo} pts</span>` : ''}</h2>` : ''}
+    <div class="row">${end ? '' : '<button class="sec" id="skip">Pular</button>'}<button class="sec" data-close>Fechar</button></div>`);
+    const s = $('skip'); if (s) s.onclick = () => { k = L.length - 1; clearInterval(replayT); replayT = null; frame(); }; };
+  clearInterval(replayT); frame(); replayT = setInterval(() => { k++; frame(); if (k >= L.length - 1) { clearInterval(replayT); replayT = null; } }, 650);
+}
+function showSummary(s) {
+  const h = Math.floor(s.ms / 3600e3), m = Math.floor(s.ms % 3600e3 / 60e3);
+  modal(`<h2>Enquanto você estava fora</h2><p class="muted">Seu time treinou por ${h ? h + 'h ' : ''}${m}min.</p>
+  <div class="list"><div class="li"><div class="grow"><b>${fmt(s.wins)} vitórias</b><span class="muted">+${fmt(s.coins)}₽ · +${fmt(s.xp)} XP${s.frag ? ' · +' + s.frag + ' fragmentos' : ''}</span></div></div>
+  ${s.caught.length ? `<div class="li"><div class="grow"><b>${s.caught.length} capturas</b><div>${s.caught.slice(0, 24).map(c => `<img src="${spr(c.s, c.sh)}" alt="" style="width:40px;height:40px" title="IV ${c.iv}%">`).join('')}</div></div></div>` : ''}
+  ${s.hatched.length ? `<div class="li"><div class="grow"><b>${s.hatched.length} ovos chocaram</b><div>${s.hatched.map(c => `<img src="${spr(c.s, c.sh)}" alt="" style="width:40px;height:40px">`).join('')}</div></div></div>` : ''}
+  ${s.faints ? `<div class="li"><div class="grow muted">O time desmaiou ${s.faints}× e descansou.</div></div>` : ''}</div>
+  <div class="row"><button data-close>Bora!</button></div>`);
+}
+
+/* ================= filtro ================= */
+function filtTxt() { const f = ST.me.filter; if (!f.on) return 'Filtro de captura: só shinies'; if (f.todos) return 'Filtro de captura: todos'; const p = []; if (f.novos) p.push('novos'); if (f.iv > 0) p.push('IV ' + f.iv + '%+'); if (f.raros) p.push('raros'); if (f.nat >= 0) p.push(NAT[f.nat]); return 'Filtro de captura: ' + (p.join(', ') || 'só shinies'); }
+function filterModal() {
+  const f = ST.me.filter, o = (id, lab, sub, ck) => `<label class="opt" for="${id}"><input type="checkbox" id="${id}" ${ck ? 'checked' : ''}><span><b>${lab}</b><small>${sub}</small></span></label>`;
+  modal(`<h2>Filtro de captura</h2><p class="muted">Shinies e lendários são sempre capturados com a melhor bola. Pro resto, o time enfraquece sem derrubar e lança a bola escolhida com o HP abaixo de 30%.</p>
+  ${o('fOn', 'Captura automática', 'Desligado: só shinies', f.on)}${o('fNovos', 'Espécies novas', 'Que ainda não estão na sua Pokédex', f.novos)}${o('fRaros', 'Raros da rota', 'Os marcados com estrela, mesmo repetidos', f.raros)}${o('fTodos', 'Pegar todos', 'Ignora as outras regras', f.todos)}
+  <label class="opt" for="fIv" style="display:block"><b>IV mínimo: <span id="fIvV">${f.iv ? f.iv + '%' : 'desligado'}</span></b><small class="muted">Pega qualquer um com IV igual ou maior</small><input type="range" id="fIv" min="0" max="100" step="5" value="${f.iv}"></label>
+  <label class="f" for="fNat">Natureza específica</label><select id="fNat"><option value="-1">Qualquer</option>${NAT.map((n, i) => `<option value="${i}" ${f.nat === i ? 'selected' : ''}>${n}${natMod(i)[0] ? ` (+${SL[natMod(i)[0]]}, −${SL[natMod(i)[1]]})` : ''}</option>`).join('')}</select>
+  <div class="row"><button id="fOk">Salvar</button><button class="sec" data-close>Cancelar</button></div>`);
+  $('fIv').oninput = e => $('fIvV').textContent = +e.target.value ? e.target.value + '%' : 'desligado';
+  $('fOk').onclick = () => { api('filter', { filter: { on: $('fOn').checked, novos: $('fNovos').checked, raros: $('fRaros').checked, todos: $('fTodos').checked, iv: +$('fIv').value, nat: +$('fNat').value } }); closeM(); };
+}
+
+/* ================= cartões ================= */
+function monCard(m, o = {}) {
+  const tag = m.loc === 'dc' ? 'creche' : m.loc === 'market' ? 'à venda' : m.loc === 'trade' ? 'em troca' : o.lead ? 'líder' : '';
+  return `<button class="mon ${m.sh ? 'sh' : ''} ${o.lead ? 'lead' : ''} ${o.sel ? 'sel' : ''}" data-${o.act || 'mon'}="${esc(m.id)}">${o.ord ? `<span class="ord">${o.ord}</span>` : ''}${tag ? `<span class="tag">${tag}</span>` : ''}<img src="${spr(m.s, m.sh)}" alt="" loading="lazy"><b>${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</b><small>Nv ${m.lv} · PdP ${m.pdp}</small>${tierB(m.ivp)}</button>`;
+}
+function monDetail(id) {
+  const m = byId(id); if (!m) return; const [nu, nd] = natMod(m.nat), inT = m.loc === 'team', canMove = ['team', 'box'].includes(m.loc);
+  modal(`<img class="big" src="${spr(m.s, m.sh)}" alt=""><h2 style="text-align:center">${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</h2>
+  <p style="text-align:center;margin:4px 0">Nv ${m.lv} · PdP <b>${m.pdp}</b><br>${types(m.t)} ${tierB(m.ivp)}</p>
+  <p class="muted" style="text-align:center;margin:0">Natureza ${NAT[m.nat]}${nu ? ` (+${SL[nu]}, −${SL[nd]})` : ' (neutra)'} · Treinador original: ${esc(m.otn || '?')}${m.ot !== ST.me.uid ? ' (recebido)' : ''}</p>
+  <div class="bar xp" title="XP"><i style="width:${Math.min(100, Math.round((m.xp - m.px) / Math.max(1, m.nx - m.px) * 100))}%"></i></div>
+  <div class="stats"><span></span><span class="muted">Valor</span><span class="muted">IV</span><span></span>${m.st.map((v, i) => `<span class="${i === nu ? 'up' : i === nd ? 'dn' : ''}">${SL[i]}</span><b>${v}</b><div class="bar"><i style="width:${m.iv[i] / 31 * 100}%;background:${m.iv[i] === 31 ? 'var(--gold)' : 'var(--blue)'}"></i></div><span>${m.iv[i]}/31</span>`).join('')}</div>
+  <div class="moves">${m.mv.map(x => `<div><b>${esc(x.n)}</b><br>${types([x.t])} <span class="muted">Poder ${x.p || '?'}</span></div>`).join('')}</div>
+  <div class="row">${inT && m.pos !== team()[0].pos ? '<button data-a="lead">Tornar líder</button>' : ''}
+  ${inT && team().length > 1 ? '<button class="sec" data-a="toBox">Mandar pra caixa</button>' : ''}${m.loc === 'box' && team().length < 6 ? '<button data-a="toTeam">Colocar no time</button>' : ''}
+  ${canMove && !locked(1) ? '<button class="sec" data-a="dcPut">Deixar na creche</button>' : ''}${m.loc === 'dc' ? '<button data-a="dcTake">Tirar da creche</button>' : ''}
+  ${canMove && (ST.me.items.stone || 0) > 0 ? `<button class="sec" data-a="stone">Usar Pedra (${ST.me.items.stone})</button>` : ''}
+  ${canMove && !locked(2) ? '<button class="sec" data-a="sell">Anunciar no mercado</button><button class="sec" data-a="offer">Oferecer em troca</button>' : ''}
+  ${canMove ? '<button class="ghost" data-a="release">Soltar</button>' : ''}<button class="sec" data-close>Fechar</button></div>`,
+  async e => { const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+    if (k === 'sell') return sellModal(m); if (k === 'offer') return offerModal(m);
+    if (k === 'release') { modal(`<h2>Soltar ${esc(m.n)}?</h2><p>Ele vai embora pra sempre e você recebe ${10 + m.lv * 2}₽. Não dá pra desfazer.</p><div class="row"><button id="yes">Soltar</button><button class="sec" data-close>Cancelar</button></div>`, async ev => { if (ev.target.id === 'yes') { closeM(); await api('release', { id: m.id }); } }); return; }
+    closeM(); await api(k, { id: m.id }); });
+}
+
+/* ================= abas ================= */
+function lockedCard(n, what) { return `<div class="card empty"><span class="ball big"></span><h3>${what}</h3><p class="muted">Abre com ${n} insígnia${n > 1 ? 's' : ''}. Vença ${n === 1 ? 'o Brock em Pewter' : 'a Misty em Cerulean'} na aba Jornada.</p></div>`; }
+let tabCache = '';
+function renderTab(force) {
+  const tc = $('tabc'); if (!tc || !ST) return;
+  const ae = document.activeElement; if (!force && ae && tc.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+  const fn = T[tab] || T.jornada; const h = fn(); if (h == null) return;
+  if (force || h !== tabCache) { tabCache = h; tc.innerHTML = h; afterTab(); }
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+}
+const T = {};
+T.jornada = () => {
+  let h = '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
+  ST.journey.forEach((c, ci) => {
+    if (!c.routes[0].open) return;
+    h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${esc(c.badge)}</span>` : ''}</h3>`;
+    for (const r of c.routes) {
+      if (!r.open) { h += `<div class="rt muted">🔒 ${esc(r.n)}</div>`; break; }
+      const cc = r.c.filter(i => ST.me.caught.includes(i)).length, rc = r.r.filter(i => ST.me.caught.includes(i)).length;
+      const ic = (i, rare) => `<span class="${ST.me.caught.includes(i) ? '' : 'no'} ${rare ? 'rare' : ''}" title="${esc(dexNames[i] ? dexNames[i].n : '')}"><img src="${spr(i)}" alt="" loading="lazy"></span>`;
+      h += `<div class="rt ${r.gi === ST.me.route ? 'cur' : ''}"><b>${esc(r.n)}</b> <span class="muted">Nv ${r.min}-${r.max} · comuns ${cc}/${r.c.length}${r.r.length ? ` · raros ${rc}/${r.r.length}` : ''}</span><div class="sp">${r.c.map(i => ic(i, 0)).join('')}${r.r.map(i => ic(i, 1)).join('')}</div>
+      <div class="row">${r.beat ? `<span class="ok">✓ ${esc(r.tr)} vencido</span><button class="sec sm" data-fight="${r.gi}">Revanche</button>` : `<button data-fight="${r.gi}" ${r.ready ? '' : 'disabled'}>${r.ready ? 'Desafiar ' + esc(r.tr) : 'Pegue todos os comuns pra desafiar'}</button>`}${r.gi !== ST.me.route ? `<button class="sec" data-r="${r.gi}">Ir pra rota</button>` : ''}</div></div>`;
+    }
+    if (c.gymOpen) h += `<div class="rt"><b>Ginásio de ${esc(c.n)}</b><p class="muted" style="margin:4px 0">${c.gym.tr.map(esc).join(' → ')} → <b>${esc(c.gym.leader)}</b>${c.beat ? ` · revanche com Nv +${c.beat * 10}` : ''}</p><div class="row"><button data-gym="${ci}">${c.beat ? 'Revanche ' + c.beat : 'Entrar no ginásio'}</button></div></div>`;
+    h += '</div>';
+  });
+  if (badges() >= 1) h += `<div class="card"><h3>Lendários</h3><p class="muted">Fragmentos Lendários caem às vezes nas rotas e nas raids. Você tem <b>${ST.me.frag}</b>. Cada entrada custa ${FRAG_COST}: uma luta só, sem fuga.</p>${ST.legs.map((L, i) => `<div class="rt spread"><div><b>${esc(L.n)}</b><div class="muted">${L.open ? 'Nv ' + L.lv : 'precisa de ' + L.b + ' insígnias'}</div></div>${L.got ? '<span class="ok">✓ Capturado</span>' : L.open ? `<button data-leg="${i}" ${ST.me.frag < FRAG_COST ? 'disabled' : ''}>Entrar (${FRAG_COST} ✦)</button>` : '<span class="muted">🔒</span>'}</div>`).join('')}</div>`;
+  if (ST.journey.every(c => c.beat)) h += '<div class="card"><b>Fim das cidades desta versão!</b><p class="muted">Mais cidades de Kanto chegam nas próximas atualizações. Até lá: revanches (+10 níveis cada), caça de shiny, IV perfeito na creche, raids e PvP.</p></div>';
+  h += `<div class="card log"><h3>Diário</h3><ul>${ST.me.log.map(l => `<li class="k-${esc(l.k)}">${esc(l.txt)} <span class="muted small">· ${ago(l.at)}</span></li>`).join('') || '<li class="muted">Nada ainda.</li>'}</ul></div>`;
+  return h;
+};
+T.time = () => { const t = team(); return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p><div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
+let boxQ = { q: '', sort: 'pdp', sh: false };
+T.caixa = () => {
+  let l = mons().filter(m => m.loc !== 'team'); const all = l.length;
+  if (boxQ.q) l = l.filter(m => m.n.toLowerCase().includes(boxQ.q.toLowerCase())); if (boxQ.sh) l = l.filter(m => m.sh);
+  l.sort((a, b) => boxQ.sort === 'iv' ? b.ivp - a.ivp : boxQ.sort === 'lv' ? b.lv - a.lv : boxQ.sort === 'dex' ? a.s - b.s : b.pdp - a.pdp);
+  return `<p class="muted">${owned().length} Pokémon · ${owned().filter(m => m.sh).length} shiny</p><div class="toolbar"><input id="bq" placeholder="Buscar espécie" value="${esc(boxQ.q)}"><select id="bs"><option value="pdp">Maior PdP</option><option value="iv" ${boxQ.sort === 'iv' ? 'selected' : ''}>Maior IV</option><option value="lv" ${boxQ.sort === 'lv' ? 'selected' : ''}>Maior nível</option><option value="dex" ${boxQ.sort === 'dex' ? 'selected' : ''}>Nº da Pokédex</option></select><label class="opt" style="border:0;padding:0"><input type="checkbox" id="bsh" ${boxQ.sh ? 'checked' : ''}><span>Só shinies</span></label></div>
+  ${all ? `<div class="grid">${l.map(m => monCard(m)).join('') || '<p class="muted">Nada encontrado.</p>'}</div>` : '<div class="card empty"><span class="ball big"></span><p>Sua caixa está vazia. Capturas com o time cheio vêm pra cá.</p></div>'}`;
+};
+T.dex = () => {
+  if (!Object.keys(dexNames).length && !T.dex.asked) { T.dex.asked = 1; api('dex', {}, true).then(r => { if (r.dex) { dexNames = r.dex; renderTab(true); } }); }
+  const c = ST.me.caught, s = ST.me.seen; let h = `<p class="muted">Kanto: <b>${ST.me.kanto}/151</b> capturados${ST.me.kanto >= 151 ? ' · Shiny Charm ativo (3/4096)' : ' · complete pra ganhar o Shiny Charm'}</p><div class="bar big xp"><i style="width:${ST.me.kanto / 151 * 100}%"></i></div><div class="dex">`;
+  for (let i = 1; i <= 151; i++) { const k = c.includes(i) ? 'c' : s.includes(i) ? 'seen' : 'no'; h += `<div class="${k}"><img src="${spr(i)}" alt="" loading="lazy"><br>#${String(i).padStart(3, '0')}<br><b>${k === 'no' ? '???' : esc(dexNames[i] ? dexNames[i].n : '…')}</b></div>`; }
+  return h + '</div>';
+};
+T.creche = () => {
+  if (locked(1)) return lockedCard(1, 'Creche');
+  const dc = mons().filter(m => m.loc === 'dc').sort((a, b) => a.pos - b.pos), now = nowS(), eggs = ST.me.eggs || [];
+  const slot = m => m ? monCard(m) : '<div class="mon"><p class="muted" style="margin:36px 0">Vazio</p></div>';
+  let st = 'Coloque um macho e uma fêmea do mesmo grupo de ovo, ou qualquer um com um Ditto. Toque num Pokémon da caixa e escolha "Deixar na creche".';
+  if (dc.length === 2) st = eggs.length >= 4 ? 'Incubadora cheia: o próximo ovo espera vaga.' : ST.me.coins < EGG_FEE ? `Faltam moedas: cada ovo custa ${EGG_FEE}₽.` : ST.me.dcNext ? `Próximo ovo em ${mmss(ST.me.dcNext - now)}${dc[0].ot !== dc[1].ot ? ' · Masuda ativo ✨' : ''}` : 'Esses dois não estão se entendendo (veja sexo e grupo de ovo).';
+  return `<div class="card"><h3>Creche</h3><p class="muted">A cada ${LAY_MS / 60000} min sai um ovo (${EGG_FEE}₽ cada). O filhote herda ${ST.me.items.knot ? 5 : 3} IVs dos pais${ST.me.items.ever ? ' e a natureza do Pai 1' : ''}. Pais de treinadores diferentes ativam o Método Masuda (shiny ×6).</p>
+  <div class="pair">${slot(dc[0])}${slot(dc[1])}</div><div class="msg">${esc(st)}</div>
+  ${dc.length < 2 ? `<label class="f" for="dcSel">Escolher da caixa ou do time</label><select id="dcSel">${owned().filter(m => m.loc !== 'dc').sort((a, b) => b.ivp - a.ivp).map(m => `<option value="${esc(m.id)}">${m.sh ? '★ ' : ''}${esc(m.n)} ${m.g === 'F' ? '♀' : m.g === 'M' ? '♂' : ''} Nv ${m.lv} · IV ${m.ivp}%</option>`).join('')}</select><div class="row"><button id="dcIn">Deixar na creche</button></div>` : ''}</div>
+  <div class="card"><h3>Incubadora (${eggs.length}/4)</h3><p class="muted">Cada ovo leva ${HATCH_MS / 60000} minutos pra chocar, mesmo com o app fechado.</p>
+  ${eggs.length ? eggs.map(e => `<div class="egg"><div class="e"></div><div style="flex:1"><b>Ovo de ${esc(e.par.join(' + '))}</b><div class="muted">Choca em ${mmss(e.ready - now)}${e.masuda ? ' · Masuda ' + e.rolls + '/4096' : ''}</div><div class="bar xp"><i style="width:${Math.min(100, Math.round((1 - (e.ready - now) / HATCH_MS) * 100))}%"></i></div></div></div>`).join('') : '<p class="muted">Nenhum ovo ainda.</p>'}</div>`;
+};
+T.loja = () => `<p class="muted">Você tem <b>${fmt(ST.me.coins)}₽</b>.</p>` + BALLS.map(b => `<div class="card shop"><div><span class="ball ${b.k}"></span><div><b>${b.n}</b><div class="muted">Você tem ${ST.me.balls[b.k]} · chance ×${b.m}</div></div></div><div class="row" style="margin:0;flex:none">${[1, 10].map(q => `<button class="sm" data-buy="${b.k}" data-q="${q}" ${ST.me.coins < b.p * q ? 'disabled' : ''}>${q}× ${fmt(b.p * q)}₽</button>`).join('')}</div></div>`).join('')
+  + Object.entries(ITEMS).map(([k, it]) => { const have = ST.me.items[k] || 0; return `<div class="card shop"><div><div><b>${it.n}</b><div class="muted">${it.d}${it.stack ? ' · você tem ' + have : have ? ' · você já tem' : ' · item permanente'}</div></div></div>${!it.stack && have ? '<span class="ok">✓</span>' : `<button class="sm" data-buy="${k}" data-q="1" ${ST.me.coins < it.p || (it.b && locked(it.b)) ? 'disabled' : ''}>${fmt(it.p)}₽</button>`}</div>`; }).join('')
+  + `<div class="card"><b>Fragmentos Lendários: ${ST.me.frag}</b><div class="muted">Caem às vezes ao vencer nas rotas e nas raids. ${FRAG_COST} abrem a entrada de um lendário (aba Jornada).</div></div>`;
+
+/* ---- multijogador (dados lidos direto do banco) ---- */
+const cache = {}; const stale = (k, ms) => !cache[k] || Date.now() - cache[k].at > ms;
+async function q(k, fn, ms = 15000) { if (!stale(k, ms)) return cache[k].v; const v = await fn(); cache[k] = { at: Date.now(), v }; return v; }
+function lazy(key, loader, view, ms) { if (stale(key, ms)) { (cache[key] ? Promise.resolve() : Promise.resolve()).then(() => q(key, loader, ms)).then(() => tab && renderTab(true)).catch(e => toast(e.message, true)); if (!cache[key]) return '<div class="card empty"><span class="ball big spin"></span><p class="muted">Carregando…</p></div>'; } return view(cache[key].v); }
+const inval = (...k) => k.forEach(x => delete cache[x]);
+let mk = { q: '', sh: false, sort: 'new' };
+T.mercado = () => {
+  if (locked(2)) return lockedCard(2, 'Mercado');
+  return lazy('market', async () => { const { data, error } = await sb.from('market').select('*').eq('status', 'open').order('id', { ascending: false }).limit(200); if (error) throw error; const { data: hist } = await sb.from('market').select('*').neq('status', 'open').or(`seller.eq.${ST.me.uid},buyer.eq.${ST.me.uid}`).order('id', { ascending: false }).limit(20); return { open: data, hist: hist || [] }; }, d => {
+    let l = d.open.filter(x => x.seller !== ST.me.uid); const mine = d.open.filter(x => x.seller === ST.me.uid);
+    if (mk.q) l = l.filter(x => x.snapshot.n.toLowerCase().includes(mk.q.toLowerCase())); if (mk.sh) l = l.filter(x => x.shiny);
+    l.sort((a, b) => mk.sort === 'price' ? a.price - b.price : mk.sort === 'iv' ? b.ivp - a.ivp : mk.sort === 'pdp' ? b.pdp - a.pdp : b.id - a.id);
+    const row = (x, own) => `<div class="li"><img src="${spr(x.species, x.shiny)}" alt=""><div class="grow"><b>${shS(x.shiny)}${esc(x.snapshot.n)} ${gS(x.snapshot.g)} · Nv ${x.snapshot.lv}</b><span class="muted small">${tierB(x.ivp)} PdP ${x.pdp} · ${NAT[x.snapshot.nat]} · ${own ? 'seu anúncio' : 'de ' + esc(x.seller_name)}</span></div>${own ? `<button class="sec sm" data-unlist="${x.id}">Retirar</button>` : `<button class="sm" data-buylist="${x.id}" ${ST.me.coins < x.price ? 'disabled' : ''}>${fmt(x.price)}₽</button>`}</div>`;
+    return `<p class="muted">Compre e venda Pokémon com moedas do jogo. O vendedor recebe o valor menos 7% de taxa. Pra anunciar, toque num Pokémon seu e escolha "Anunciar no mercado".</p>
+    <div class="toolbar"><input id="mq" placeholder="Buscar espécie" value="${esc(mk.q)}"><select id="ms"><option value="new">Mais recentes</option><option value="price" ${mk.sort === 'price' ? 'selected' : ''}>Menor preço</option><option value="iv" ${mk.sort === 'iv' ? 'selected' : ''}>Maior IV</option><option value="pdp" ${mk.sort === 'pdp' ? 'selected' : ''}>Maior PdP</option></select><label class="opt" style="border:0;padding:0"><input type="checkbox" id="msh" ${mk.sh ? 'checked' : ''}><span>Só shinies</span></label></div>
+    ${mine.length ? `<div class="card"><h3>Seus anúncios</h3><div class="list">${mine.map(x => row(x, 1)).join('')}</div></div>` : ''}
+    <div class="card"><div class="spread"><h3>À venda (${l.length})</h3><button class="sec sm" data-refresh="market">Atualizar</button></div><div class="list">${l.map(x => row(x)).join('') || '<p class="muted">Nada à venda agora.</p>'}</div></div>
+    ${d.hist.length ? `<div class="card"><h3>Seu histórico</h3><div class="list">${d.hist.map(x => `<div class="li"><img src="${spr(x.species, x.shiny)}" alt=""><div class="grow"><b>${esc(x.snapshot.n)}</b><span class="muted small">${x.status === 'sold' ? (x.seller === ST.me.uid ? `vendido pra ${esc(x.buyer_name)} por ${fmt(x.price)}₽` : `comprado de ${esc(x.seller_name)} por ${fmt(x.price)}₽`) : 'anúncio retirado'} · ${ago(x.closed_at || x.created_at)}</span></div></div>`).join('')}</div></div>` : ''}`;
+  }, 20000);
+};
+function sellModal(m) {
+  modal(`<h2>Anunciar ${esc(m.n)}</h2><p class="muted">${tierB(m.ivp)} PdP ${m.pdp}. Você recebe o valor menos 7% quando alguém comprar. Pode retirar o anúncio quando quiser.</p><label class="f" for="pr">Preço (₽)</label><input id="pr" type="number" inputmode="numeric" min="10" value="${Math.max(100, m.pdp * 5 + (m.sh ? 20000 : 0))}"><div class="row"><button id="go">Anunciar</button><button class="sec" data-close>Cancelar</button></div>`,
+    async e => { if (e.target.id !== 'go') return; const price = +$('pr').value; closeM(); const r = await api('list', { id: m.id, price }); if (r.ok) { inval('market'); toast('Anunciado!'); } });
+}
+T.trocas = () => {
+  if (locked(2)) return lockedCard(2, 'Trocas');
+  return lazy('trades', async () => { const { data, error } = await sb.from('trades').select('*').order('id', { ascending: false }).limit(50); if (error) throw error; return data; }, d => {
+    const inc = d.filter(t => t.status === 'open' && t.to_user === ST.me.uid), out = d.filter(t => t.status === 'open' && t.from_user === ST.me.uid), old = d.filter(t => t.status !== 'open').slice(0, 15);
+    const mini = s => s ? `<span class="pill"><img src="${spr(s.s, s.sh)}" alt="" style="width:28px;height:28px;image-rendering:pixelated">${shS(s.sh)}${esc(s.n)} Nv ${s.lv} · IV ${s.ivp}%</span>` : '<span class="muted">você escolhe</span>';
+    return `<p class="muted">Troque Pokémon direto com um amigo. Pokémon recebidos guardam o treinador original e ativam o Método Masuda na creche. Pra oferecer, toque num Pokémon seu e escolha "Oferecer em troca".</p>
+    <div class="card"><div class="spread"><h3>Recebidas (${inc.length})</h3><button class="sec sm" data-refresh="trades">Atualizar</button></div>${inc.map(t => `<div class="rt"><b>${esc(t.from_name)}</b> oferece ${mini(t.offer_snap)}<div class="muted small">em troca de ${mini(t.want_snap)}</div><div class="row"><button class="sm" data-accept="${t.id}" data-want="${t.want_id ? 1 : 0}">Aceitar</button><button class="sec sm" data-decline="${t.id}">Recusar</button></div></div>`).join('') || '<p class="muted">Nenhuma proposta.</p>'}</div>
+    <div class="card"><h3>Enviadas (${out.length})</h3>${out.map(t => `<div class="rt">Pra <b>${esc(t.to_name)}</b>: ${mini(t.offer_snap)} por ${mini(t.want_snap)}<div class="row"><button class="sec sm" data-tcancel="${t.id}">Cancelar</button></div></div>`).join('') || '<p class="muted">Nenhuma.</p>'}</div>
+    ${old.length ? `<div class="card"><h3>Histórico</h3>${old.map(t => `<div class="rt small">${esc(t.from_name)} → ${esc(t.to_name)}: ${esc(t.offer_snap.n)} · <b>${({ done: 'concluída', declined: 'recusada', cancelled: 'cancelada' })[t.status]}</b> · ${ago(t.closed_at || t.created_at)}</div>`).join('')}</div>` : ''}`;
+  }, 15000);
+};
+async function trainers() { return q('trainers', async () => { const { data } = await sb.from('profiles').select('id,name,elo,pvp_w,pvp_l,shinies,dex,best_pdp,badges,avatar,defense,created_at').order('elo', { ascending: false }).limit(200); return data || []; }, 30000); }
+async function offerModal(m) {
+  const list = (await trainers()).filter(t => t.id !== ST.me.uid);
+  if (!list.length) return toast('Ainda não tem outros treinadores.', true);
+  modal(`<h2>Oferecer ${esc(m.n)}</h2><label class="f" for="tTo">Pra quem</label><select id="tTo">${list.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>
+  <label class="f" for="tW">O que você quer em troca (opcional)</label><select id="tW"><option value="">Deixar o amigo escolher</option></select>
+  <div class="row"><button id="go">Enviar proposta</button><button class="sec" data-close>Cancelar</button></div>`, async e => {
+    if (e.target.id !== 'go') return; const to = $('tTo').value, want = $('tW').value || null; closeM(); const r = await api('tradeOffer', { id: m.id, to, want }); if (r.ok) { inval('trades'); toast('Proposta enviada!'); } });
+  const fill = async () => { const { data } = await sb.from('pokemon').select('id,species,data,pdp,ivp,shiny,loc').eq('owner', $('tTo').value).in('loc', ['team', 'box']).order('pdp', { ascending: false }).limit(120); $('tW').innerHTML = '<option value="">Deixar o amigo escolher</option>' + (data || []).map(p => `<option value="${p.id}">${p.shiny ? '★ ' : ''}${esc(dexNames[p.species] ? dexNames[p.species].n : '#' + p.species)} Nv ${p.data.lv} · IV ${p.ivp}%</option>`).join(''); };
+  $('tTo').onchange = fill; fill();
+}
+function giveModal(tid) {
+  modal(`<h2>O que você dá em troca?</h2><select id="gv">${owned().filter(m => m.loc !== 'dc').sort((a, b) => b.pdp - a.pdp).map(m => `<option value="${m.id}">${m.sh ? '★ ' : ''}${esc(m.n)} Nv ${m.lv} · IV ${m.ivp}%</option>`).join('')}</select><div class="row"><button id="go">Trocar</button><button class="sec" data-close>Cancelar</button></div>`,
+    async e => { if (e.target.id !== 'go') return; const give = $('gv').value; closeM(); const r = await api('tradeAnswer', { trade: tid, accept: true, give }); if (r.ok) { inval('trades'); toast('Troca feita!'); } });
+}
+let pvpPick = [], pvpTarget = null;
+T.pvp = () => {
+  if (locked(2)) return lockedCard(2, 'PvP');
+  const def = ST.me.defense.map(byId).filter(Boolean);
+  return lazy('trainers', trainers, list => {
+    const opp = list.filter(t => t.id !== ST.me.uid && (t.defense || []).length >= 4);
+    let h = `<div class="card"><div class="spread"><h3>Seu time de defesa (${def.length}/6)</h3><span class="pill">${ST.me.elo} pts · ${ST.me.pvp[0]}V ${ST.me.pvp[1]}D</span></div><p class="muted">Quem te desafia vê esses 6 e escolhe 4; os seus 4 são escolhidos por vantagem de tipo.</p>${def.length ? `<div class="grid">${def.map(m => monCard(m)).join('')}</div>` : ''}<div class="row"><button class="sec" id="defEdit">Escolher os 6</button></div></div>`;
+    h += `<div class="card"><div class="spread"><h3>Desafiar</h3><button class="sec sm" data-refresh="trainers">Atualizar</button></div>${opp.map(t => `<div class="rank"><span class="n">${t.elo}</span><img src="${spr(t.avatar)}" alt=""><div><b data-prof="${t.id}" style="cursor:pointer">${esc(t.name)}</b><div class="muted small">${t.pvp_w}V ${t.pvp_l}D · ${t.badges} insígnias</div></div><button class="sm" data-chal="${t.id}">Desafiar</button></div>`).join('') || '<p class="muted">Ninguém montou um time de defesa ainda.</p>'}</div>`;
+    h += `<div class="card"><h3>Últimas batalhas</h3><div id="bhist" class="list"><p class="muted">Carregando…</p></div></div>`;
+    return h;
+  }, 30000);
+};
+async function challenge(tid) {
+  const t = (await trainers()).find(x => x.id === tid); if (!t) return;
+  const { data } = await sb.from('pokemon').select('id,species,data,pdp,ivp,shiny').in('id', t.defense || []).eq('owner', tid);
+  pvpPick = []; pvpTarget = tid;
+  const draw = () => modal(`<h2>Desafiar ${esc(t.name)}</h2><p class="muted">Time de defesa dele:</p><div class="sp">${(data || []).map(p => `<span title="Nv ${p.data.lv}"><img src="${spr(p.species, p.shiny)}" alt=""></span>`).join('')}</div>
+    <p class="muted">Escolha 4 dos seus, na ordem de entrada:</p><div class="grid">${owned().filter(m => m.loc !== 'dc').sort((a, b) => b.pdp - a.pdp).slice(0, 30).map(m => { const k = pvpPick.indexOf(m.id); return monCard(m, { act: 'pk', sel: k >= 0, ord: k >= 0 ? k + 1 : 0 }); }).join('')}</div>
+    <div class="row"><button id="go" ${pvpPick.length === 4 ? '' : 'disabled'}>Batalhar!</button><button class="sec" data-close>Cancelar</button></div>`, async e => {
+    const b = e.target.closest('[data-pk]'); if (b) { const id = b.dataset.pk; pvpPick = pvpPick.includes(id) ? pvpPick.filter(x => x !== id) : pvpPick.length < 4 ? [...pvpPick, id] : pvpPick; return draw(); }
+    if (e.target.id === 'go') { closeM(); const r = await api('pvp', { target: tid, pick: pvpPick }); if (r.ok) inval('trainers', 'battles'); } });
+  draw();
+}
+function defenseModal() {
+  let sel = [...ST.me.defense];
+  const draw = () => modal(`<h2>Time de defesa</h2><p class="muted">Escolha de 4 a 6 (${sel.length}/6).</p><div class="grid">${owned().filter(m => m.loc !== 'dc').sort((a, b) => b.pdp - a.pdp).slice(0, 40).map(m => monCard(m, { act: 'ds', sel: sel.includes(m.id) })).join('')}</div><div class="row"><button id="go" ${sel.length >= 4 ? '' : 'disabled'}>Salvar</button><button class="sec" data-close>Cancelar</button></div>`, async e => {
+    const b = e.target.closest('[data-ds]'); if (b) { const id = b.dataset.ds; sel = sel.includes(id) ? sel.filter(x => x !== id) : sel.length < 6 ? [...sel, id] : sel; return draw(); }
+    if (e.target.id === 'go') { closeM(); const r = await api('defense', { ids: sel }); if (r.ok) { inval('trainers'); toast('Time de defesa salvo!'); } } });
+  draw();
+}
+T.raid = () => {
+  if (locked(2)) return lockedCard(2, 'Raids');
+  return lazy('raid', async () => { let { data: r } = await sb.from('raids').select('*').order('id', { ascending: false }).limit(1); let raid = r && r[0]; if (!raid || new Date(raid.ends_at) < new Date()) { const res = await api('raidInfo', {}, true); raid = res.raidInfo; } const { data: board } = await sb.from('raid_board').select('*').eq('raid_id', raid.id).order('dmg', { ascending: false }).limit(50); return { raid, board: board || [] }; }, d => {
+    const r = d.raid, day = new Date().toISOString().slice(0, 10), used = ST.me.raid && ST.me.raid.day === day ? ST.me.raid.n : 0, pct = r.hp / r.max_hp * 100;
+    return `<div class="card" style="text-align:center"><h2>Chefe da semana: ${esc(r.name)}</h2><img class="big" src="${spr(r.species)}" alt="" style="width:160px;height:160px;image-rendering:pixelated"><p class="muted">Nv ${r.level} · termina em ${Math.max(0, Math.ceil((new Date(r.ends_at) - Date.now()) / 864e5))} dia(s)</p>
+    <div class="bar big"><i style="width:${pct}%;background:${pct > 50 ? 'var(--ok)' : pct > 20 ? 'var(--warn)' : 'var(--bad)'}"></i></div><p><b>${fmt(r.hp)}</b> / ${fmt(r.max_hp)} HP</p>
+    ${r.hp > 0 ? `<button data-raid ${used >= RAID_PER_DAY ? 'disabled' : ''}>Atacar com seu time (${RAID_PER_DAY - used}/${RAID_PER_DAY} hoje)</button>` : '<p class="ok">Derrotado! Novo chefe na próxima semana.</p>'}
+    <p class="muted">Cada ataque dá moedas pelo dano causado e chance de Fragmento Lendário.</p></div>
+    <div class="card"><div class="spread"><h3>Placar do grupo</h3><button class="sec sm" data-refresh="raid">Atualizar</button></div>${d.board.map((b, i) => `<div class="rank ${b.user_id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><span></span><b>${esc(b.name)}</b><span>${fmt(b.dmg)} <span class="muted small">(${b.hits}×)</span></span></div>`).join('') || '<p class="muted">Ninguém atacou ainda.</p>'}</div>`;
+  }, 20000);
+};
+let rk = 'elo';
+T.ranking = () => lazy('trainers', trainers, list => {
+  const K = { elo: ['PvP', t => t.elo + ' pts'], shinies: ['Shinies', t => t.shinies + ' ★'], dex: ['Pokédex', t => t.dex + '/151'], best_pdp: ['Maior PdP', t => fmt(t.best_pdp)], badges: ['Insígnias', t => t.badges] };
+  const l = [...list].sort((a, b) => b[rk] - a[rk]);
+  return `<div class="seg">${Object.entries(K).map(([k, [n]]) => `<button class="sec sm ${k === rk ? 'on' : ''}" data-rk="${k}">${n}</button>`).join('')}</div>
+  <div class="card">${l.map((t, i) => `<div class="rank ${t.id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><img src="${spr(t.avatar)}" alt=""><b data-prof="${t.id}" style="cursor:pointer">${esc(t.name)}</b><span>${K[rk][1](t)}</span></div>`).join('')}</div>
+  <div class="card"><div class="spread"><h3>Acontecendo agora</h3><button class="sec sm" data-refresh="feed">Atualizar</button></div><div id="feedl" class="list"><p class="muted">Carregando…</p></div></div>`;
+}, 30000);
+let chatMsgs = [], chatSub = null;
+async function loadChat() {
+  const { data } = await sb.from('chat').select('*').order('id', { ascending: false }).limit(60); chatMsgs = (data || []).reverse(); renderTab(true);
+  if (!chatSub) chatSub = sb.channel('chat').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat' }, p => { chatMsgs.push(p.new); chatMsgs = chatMsgs.slice(-100); if (tab === 'chat') { const box = document.querySelector('.msgs'); if (box) { box.insertAdjacentHTML('beforeend', chatLine(p.new)); box.scrollTop = box.scrollHeight; } } }).subscribe();
+}
+const chatLine = m => `<div class="m ${m.user_id === ST.me.uid ? 'mine' : ''}"><b data-prof="${m.user_id}">${esc(m.name)}</b><time>${ago(m.at)}</time><div>${esc(m.text)}</div></div>`;
+T.chat = () => `<div class="card chat"><div class="msgs">${chatMsgs.map(chatLine).join('') || '<p class="muted">Ninguém falou nada ainda. Diga oi!</p>'}</div><form id="chatF"><input id="chatIn" maxlength="240" placeholder="Mensagem pro grupo" autocomplete="off"><button>Enviar</button></form></div>`;
+T.perfil = () => {
+  const me = ST.me, own = owned(), best = [...own].sort((a, b) => b.pdp - a.pdp).slice(0, 6);
+  return `<div class="card" style="text-align:center"><img src="${spr(team()[0] ? team()[0].s : 25, team()[0] && team()[0].sh)}" alt="" style="width:120px;height:120px;image-rendering:pixelated"><h2>${esc(me.name)}</h2><p class="muted">ID ${esc(me.tid)}</p>
+  <div class="row" style="justify-content:center">${ST.journey.filter(c => c.beat).map(c => `<span class="badge">${esc(c.badge)}</span>`).join('') || '<span class="muted">Sem insígnias ainda</span>'}</div></div>
+  <div class="card"><div class="list">
+  ${[['Pokédex de Kanto', me.kanto + '/151'], ['Pokémon', own.length], ['Shinies', own.filter(m => m.sh).length], ['Vitórias nas rotas', fmt(me.stats.wins)], ['Capturas', fmt(me.stats.caught)], ['Ovos chocados', fmt(me.stats.hatched)], ['PvP', `${me.elo} pts · ${me.pvp[0]}V ${me.pvp[1]}D`], ['Lendários', Object.keys(me.legs).length]].map(([a, b]) => `<div class="li"><div class="grow"><b>${a}</b></div><span>${b}</span></div>`).join('')}</div></div>
+  <div class="card"><h3>Mais fortes</h3><div class="grid">${best.map(m => monCard(m)).join('')}</div></div>`;
+};
+async function profileModal(uid) {
+  if (uid === ST.me.uid) { closeM(); return go('perfil'); }
+  const t = (await trainers()).find(x => x.id === uid); if (!t) return;
+  const { data } = await sb.from('pokemon').select('species,data,pdp,ivp,shiny').eq('owner', uid).in('loc', ['team', 'box']).order('pdp', { ascending: false }).limit(6);
+  modal(`<div style="text-align:center"><img src="${spr(t.avatar)}" alt="" style="width:110px;height:110px;image-rendering:pixelated"><h2>${esc(t.name)}</h2><p class="muted">${t.badges} insígnias · Pokédex ${t.dex}/151 · ${t.shinies} shinies · PvP ${t.elo} pts</p></div>
+  <h3>Mais fortes</h3><div class="sp" style="justify-content:center">${(data || []).map(p => `<span title="Nv ${p.data.lv} · IV ${p.ivp}% · PdP ${p.pdp}"><img src="${spr(p.species, p.shiny)}" alt=""></span>`).join('')}</div>
+  <div class="row">${!locked(2) && (t.defense || []).length >= 4 ? `<button data-chal="${t.id}">Desafiar no PvP</button>` : ''}<button class="sec" data-close>Fechar</button></div>`, e => { const b = e.target.closest('[data-chal]'); if (b) challenge(b.dataset.chal); });
+}
+T.config = () => `<div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
+<div class="card"><h3>Conta</h3><p class="muted">Logado como ${esc(session && session.user ? session.user.email || session.user.user_metadata?.full_name || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
+<div class="card"><h3>Sobre</h3><p class="muted">Pokemoon é um projeto de fã, sem fins lucrativos, feito pra jogar entre amigos. Dados e imagens da PokéAPI. Pokémon é marca da Nintendo, Creatures e Game Freak.</p><p class="muted">Instale como app: no celular, use "Adicionar à tela inicial" no menu do navegador.</p></div>`;
+
+async function afterTab() {
+  if (tab === 'chat') { const b = document.querySelector('.msgs'); if (b) b.scrollTop = b.scrollHeight; }
+  if (tab === 'ranking') { const { data } = await sb.from('feed').select('*').order('id', { ascending: false }).limit(30); const el = $('feedl'); if (el) el.innerHTML = (data || []).map(f => `<div class="li">${f.species ? `<img src="${spr(f.species, f.shiny)}" alt="">` : ''}<div class="grow"><span>${esc(f.text)}</span><span class="muted small"> · ${ago(f.at)}</span></div></div>`).join('') || '<p class="muted">Nada ainda.</p>'; }
+  if (tab === 'pvp' && !locked(2)) { const { data } = await sb.from('battles').select('id,a,b,a_name,b_name,winner,elo_delta,created_at,log').or(`a.eq.${ST.me.uid},b.eq.${ST.me.uid}`).order('id', { ascending: false }).limit(15); const el = $('bhist'); if (el) { cache.battles = data || []; el.innerHTML = (data || []).map(b => { const att = b.a === ST.me.uid, won = (b.winner === 1) === att; return `<div class="li"><div class="grow"><b>${att ? 'Você desafiou ' + esc(b.b_name) : esc(b.a_name) + ' te desafiou'}</b><span class="muted small">${won ? '<span class="ok">vitória</span>' : '<span class="bad">derrota</span>'} · ${ago(b.created_at)}</span></div><button class="sec sm" data-replay="${b.id}">Ver</button></div>`; }).join('') || '<p class="muted">Nenhuma batalha ainda.</p>'; } }
+}
+async function onTabClick(e) {
+  const t = e.target, c = s => t.closest(s);
+  let b;
+  if ((b = c('[data-mon]'))) return monDetail(b.dataset.mon);
+  if ((b = c('[data-fight]'))) return api('route_fight', { gi: +b.dataset.fight });
+  if ((b = c('[data-gym]'))) return api('gym', { ci: +b.dataset.gym });
+  if ((b = c('[data-leg]'))) return api('legend', { i: +b.dataset.leg });
+  if ((b = c('[data-r]'))) return api('route', { route: +b.dataset.r });
+  if ((b = c('[data-buy]'))) return api('buy', { item: b.dataset.buy, qty: +b.dataset.q });
+  if ((b = c('[data-refresh]'))) { inval(b.dataset.refresh); return renderTab(true); }
+  if ((b = c('[data-buylist]'))) { const id = +b.dataset.buylist; const l = cache.market && cache.market.v.open.find(x => x.id === id); return modal(`<h2>Comprar ${esc(l ? l.snapshot.n : '')}?</h2><p>Por <b>${fmt(l ? l.price : 0)}₽</b>, de ${esc(l ? l.seller_name : '')}.</p><div class="row"><button id="yes">Comprar</button><button class="sec" data-close>Cancelar</button></div>`, async ev => { if (ev.target.id === 'yes') { closeM(); const r = await api('buyListing', { listing: id }); if (r.ok) { inval('market'); toast('Comprado! Está na sua caixa.'); renderTab(true); } } }); }
+  if ((b = c('[data-unlist]'))) { const r = await api('unlist', { listing: +b.dataset.unlist }); if (r.ok) { inval('market'); renderTab(true); } return; }
+  if ((b = c('[data-accept]'))) { if (b.dataset.want === '1') { const r = await api('tradeAnswer', { trade: +b.dataset.accept, accept: true }); if (r.ok) { inval('trades'); toast('Troca feita!'); renderTab(true); } } else giveModal(+b.dataset.accept); return; }
+  if ((b = c('[data-decline]'))) { const r = await api('tradeAnswer', { trade: +b.dataset.decline, accept: false }); if (r.ok) { inval('trades'); renderTab(true); } return; }
+  if ((b = c('[data-tcancel]'))) { const r = await api('tradeCancel', { trade: +b.dataset.tcancel }); if (r.ok) { inval('trades'); renderTab(true); } return; }
+  if ((b = c('[data-chal]'))) return challenge(b.dataset.chal);
+  if ((b = c('[data-prof]'))) return profileModal(b.dataset.prof);
+  if ((b = c('[data-rk]'))) { rk = b.dataset.rk; return renderTab(true); }
+  if ((b = c('[data-raid]'))) { const r = await api('raid'); if (r.ok) { inval('raid'); renderTab(true); } return; }
+  if ((b = c('[data-replay]'))) { const x = (cache.battles || []).find(y => y.id === +b.dataset.replay); if (x) replay({ title: `${x.a_name} vs ${x.b_name}`, win: x.a === ST.me.uid ? x.winner : 3 - x.winner, log: x.log }); return; }
+  if ((b = c('[data-theme]'))) { try { localStorage.setItem('pkm-theme', b.dataset.theme); } catch {} applyTheme(b.dataset.theme); return renderTab(true); }
+  if (t.id === 'defEdit') return defenseModal();
+  if (t.id === 'dcIn') return api('dcPut', { id: $('dcSel').value });
+  if (t.id === 'logout') { await sb.auth.signOut(); location.reload(); }
+}
+function onTabSubmit(e) { if (e.target.id === 'chatF') { e.preventDefault(); const i = $('chatIn'), v = i.value.trim(); if (!v) return; i.value = ''; api('chat', { text: v }, false); } }
+function onTabInput(e) {
+  const t = e.target;
+  if (t.id === 'bq') { boxQ.q = t.value; return reGrid(); } if (t.id === 'bs') { boxQ.sort = t.value; return renderTab(true); } if (t.id === 'bsh') { boxQ.sh = t.checked; return renderTab(true); }
+  if (t.id === 'mq') { mk.q = t.value; return reGrid(); } if (t.id === 'ms') { mk.sort = t.value; return renderTab(true); } if (t.id === 'msh') { mk.sh = t.checked; return renderTab(true); }
+}
+function reGrid() { const tc = $('tabc'), h = T[tab](), tmp = document.createElement('div'); tmp.innerHTML = h; const a = tc.querySelector('.grid') || tc.querySelectorAll('.list')[tc.querySelectorAll('.list').length - 1], b = tmp.querySelector('.grid') || tmp.querySelectorAll('.list')[tmp.querySelectorAll('.list').length - 1]; if (a && b) a.replaceWith(b); tabCache = h; }
+
+/* ================= ciclo ================= */
+let pollT = null;
+function startPoll() { clearInterval(pollT); pollT = setInterval(() => { if (document.visibilityState === 'visible' && session && ST) api('sync', {}, true); }, 5000); }
+setInterval(() => { if (ST && (tab === 'creche')) renderTab(false); }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && session) api('sync', {}, true); });
+async function boot(s) {
+  session = s;
+  if (!s) { ST = null; clearInterval(pollT); return renderLogin(); }
+  const r = await api('sync'); if (r && r.ok && !r.needsTrainer) { startPoll(); api('dex', {}, true).then(x => { if (x.dex) dexNames = x.dex; }); }
+  else if (r && r.needsTrainer) startPoll();
+}
+sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && (!session || session.user.id !== s.user.id)) boot(s); if (ev === 'SIGNED_OUT') boot(null); if (ev === 'TOKEN_REFRESHED') session = s; });
+sb.auth.getSession().then(({ data }) => boot(data.session));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
