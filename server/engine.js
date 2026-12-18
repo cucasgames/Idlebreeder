@@ -3,7 +3,7 @@ export const MAXDEX = 151, BASE_SHINY = 4096;
 export const ENC_MS = 8000, OFFLINE_CAP = 8 * 3600e3, REST_MS = 20000;
 export const CATCH_HP = 0.3, CATCH_DIFF = 0.55, FLEE = 0.12, FRAG_DROP = 0.03;
 export const EGG_FEE = 200, LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, INCUB = 4, FRAG_COST = 10;
-export const MARKET_TAX = 0.07, RAID_PER_DAY = 3;
+export const MARKET_TAX = 0.07, RAID_PER_DAY = 3, KNOT_DROP = 0.005;
 
 export const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
 const NO = [1, 2, 5, 3, 4];
@@ -16,7 +16,7 @@ export const BALLS = [{ k: 'poke', n: 'Pokébola', p: 20, m: 1 }, { k: 'great', 
 export const ITEMS = {
   stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true },
   ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000 },
-  knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 40000 },
+  knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3. Raríssimo: só cai em raids', p: 0 },
 };
 
 export const CITIES = [
@@ -31,7 +31,7 @@ export const CITIES = [
     { n: 'Mt. Moon', th: 'caverna', min: 8, max: 12, c: [41, 74, 46], r: [35], tr: { n: 'Recruta Rocket', t: [[19, 13], [41, 13], [23, 14]] } },
     { n: 'Rota 4', th: 'montanha', min: 9, max: 13, c: [19, 21, 23, 56], r: [], tr: { n: 'Rival', rival: 2 } },
     { n: 'Rotas 24 e 25', th: 'campo', min: 10, max: 15, c: [43, 69, 16, 48], r: [63], tr: { n: 'Montanhista Beto', t: [[74, 16], [66, 16], [95, 17]] } }],
-    gym: { tr: [{ n: 'Nadadora Lia', t: [[116, 17], [90, 17]] }, { n: 'Pescador Zé', t: [[118, 18], [60, 18]] }], leader: { n: 'Líder Misty', t: [[120, 19], [121, 22]], iv: 22 }, reward: { ultra: 5, stone: 1, coins: 2000 }, item: 'knot' } },
+    gym: { tr: [{ n: 'Nadadora Lia', t: [[116, 17], [90, 17]] }, { n: 'Pescador Zé', t: [[118, 18], [60, 18]] }], leader: { n: 'Líder Misty', t: [[120, 19], [121, 22]], iv: 22 }, reward: { ultra: 5, stone: 1, coins: 2000 } } },
 ];
 CITIES.forEach((c, ci) => c.routes.forEach((r, ri) => { r.ci = ci; r.ri = ri; }));
 export const ROUTES = CITIES.flatMap(c => c.routes);

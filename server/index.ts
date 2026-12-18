@@ -115,7 +115,7 @@ async function handle(uid: string, body: any) {
     case 'buy': {
       const k = String(body.item), q = Math.max(1, Math.min(99, Math.round(+body.qty || 1)));
       const ball = E.BALLS.find(b => b.k === k), it = (E.ITEMS as any)[k]; if (!ball && !it) fail('Item inválido.');
-      if (it && !it.stack && p.items[k]) fail('Você já tem esse item.'); if (it && !it.stack) { B(G, 1, 'Esse item'); }
+      if (it && !it.p) fail('Esse item não está à venda.'); if (it && !it.stack && p.items[k]) fail('Você já tem esse item.'); if (it && !it.stack) { B(G, 1, 'Esse item'); }
       const qq = it && !it.stack ? 1 : q, cost = (ball ? ball.p : it.p) * qq; if (p.coins < cost) fail('Moedas insuficientes.');
       p.coins -= cost; if (ball) p.balls[k] += qq; else p.items[k] = (p.items[k] || 0) + qq; g.event(G, `Comprou ${qq}× ${ball ? ball.n : it.n} (−${cost}₽)`, 'shop'); break;
     }
@@ -164,7 +164,8 @@ async function handle(uid: string, body: any) {
       const res = await g.raidFight(G, r); const { data: left } = await db.rpc('raid_damage', { rid: r.id, amount: res.dmg });
       await db.from('raid_hits').insert({ raid_id: r.id, user_id: uid, name: p.name, dmg: res.dmg }); p.raid.n++;
       const c = Math.min(3000, Math.round(res.dmg / 3)), fr = Math.random() < .3; p.coins += c; if (fr) p.frag++;
-      g.event(G, `Raid: ${res.dmg} de dano em ${r.name}. +${c}₽${fr ? ' +1 Fragmento' : ''}`, 'raid');
+      const knot = !p.items.knot && Math.random() < E.KNOT_DROP; if (knot) { p.items.knot = 1; G.feed.push({ kind: 'item', text: `${p.name} encontrou o raríssimo Laço do Destino na raid!`, species: r.species, shiny: false }); }
+      g.event(G, `Raid: ${res.dmg} de dano em ${r.name}. +${c}₽${fr ? ' +1 Fragmento' : ''}${knot ? ' · LAÇO DO DESTINO!' : ''}`, knot ? 'shiny' : 'raid');
       if (left === 0) G.feed.push({ kind: 'raid', text: `${p.name} deu o golpe final em ${r.name}!`, species: r.species, shiny: false });
       extra.battle = { title: 'Raid: ' + r.name, win: 1, log: res.log, dmg: res.dmg }; break;
     }

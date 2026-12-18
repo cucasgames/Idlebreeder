@@ -10,7 +10,7 @@ const NAT = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relax
 const NO = [1, 2, 5, 3, 4]; const natMod = n => { const u = NO[Math.floor(n / 5)], d = NO[n % 5]; return u === d ? [-1, -1] : [u, d]; };
 const SL = ['HP', 'Ataque', 'Defesa', 'Atq. Esp', 'Def. Esp', 'Veloc.'];
 const BALLS = [{ k: 'poke', n: 'Pokébola', p: 20, m: 1 }, { k: 'great', n: 'Grande Bola', p: 60, m: 1.5 }, { k: 'ultra', n: 'Ultra Bola', p: 120, m: 2 }];
-const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 40000, b: 1 } };
+const ITEMS = { stone: { n: 'Pedra da Evolução', d: 'Evolui quem não evolui por nível', p: 500, stack: true }, ever: { n: 'Pedra Eterna', d: 'Na creche, o filhote herda a natureza do Pai 1', p: 3000, b: 1 }, knot: { n: 'Laço do Destino', d: 'Na creche, o filhote herda 5 IVs em vez de 3', p: 0, b: 1 } };
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
 const spr = (s, sh, back) => `${SPR}${back ? 'back/' : ''}${sh ? 'shiny/' : ''}${s}.png`;
 const LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, EGG_FEE = 200, FRAG_COST = 10, RAID_PER_DAY = 3;
@@ -281,7 +281,7 @@ T.creche = () => {
   ${eggs.length ? eggs.map(e => `<div class="egg"><div class="e"></div><div style="flex:1"><b>Ovo de ${esc(e.par.join(' + '))}</b><div class="muted">Choca em ${mmss(e.ready - now)}${e.masuda ? ' · Masuda ' + e.rolls + '/4096' : ''}</div><div class="bar xp"><i style="width:${Math.min(100, Math.round((1 - (e.ready - now) / HATCH_MS) * 100))}%"></i></div></div></div>`).join('') : '<p class="muted">Nenhum ovo ainda.</p>'}</div>`;
 };
 T.loja = () => `<p class="muted">Você tem <b>${fmt(ST.me.coins)}₽</b>.</p>` + BALLS.map(b => `<div class="card shop"><div><span class="ball ${b.k}"></span><div><b>${b.n}</b><div class="muted">Você tem ${ST.me.balls[b.k]} · chance ×${b.m}</div></div></div><div class="row" style="margin:0;flex:none">${[1, 10].map(q => `<button class="sm" data-buy="${b.k}" data-q="${q}" ${ST.me.coins < b.p * q ? 'disabled' : ''}>${q}× ${fmt(b.p * q)}₽</button>`).join('')}</div></div>`).join('')
-  + Object.entries(ITEMS).map(([k, it]) => { const have = ST.me.items[k] || 0; return `<div class="card shop"><div><div><b>${it.n}</b><div class="muted">${it.d}${it.stack ? ' · você tem ' + have : have ? ' · você já tem' : ' · item permanente'}</div></div></div>${!it.stack && have ? '<span class="ok">✓</span>' : `<button class="sm" data-buy="${k}" data-q="1" ${ST.me.coins < it.p || (it.b && locked(it.b)) ? 'disabled' : ''}>${fmt(it.p)}₽</button>`}</div>`; }).join('')
+  + Object.entries(ITEMS).map(([k, it]) => { const have = ST.me.items[k] || 0; return `<div class="card shop"><div><div><b>${it.n}</b><div class="muted">${it.d}${it.stack ? ' · você tem ' + have : have ? ' · você já tem' : ' · item permanente'}</div></div></div>${!it.stack && have ? '<span class="ok">✓</span>' : !it.p ? '<span class="pill">Raríssimo: só em raids</span>' : `<button class="sm" data-buy="${k}" data-q="1" ${ST.me.coins < it.p || (it.b && locked(it.b)) ? 'disabled' : ''}>${fmt(it.p)}₽</button>`}</div>`; }).join('')
   + `<div class="card"><b>Fragmentos Lendários: ${ST.me.frag}</b><div class="muted">Caem às vezes ao vencer nas rotas e nas raids. ${FRAG_COST} abrem a entrada de um lendário (aba Jornada).</div></div>`;
 
 /* ---- multijogador (dados lidos direto do banco) ---- */
