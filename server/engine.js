@@ -375,7 +375,7 @@ export function makeGame(D) {
     if (!beat && tm.some(m => m.hp > 0)) F(`O tempo acabou e ${name(w)} fugiu.`, tm.find(m => m.hp > 0));
     let caught = null;
     if (beat) {
-      const chance = R.leg ? .06 : .25;
+      const chance = R.k === 'mewtwo' ? .02 : R.leg ? .03 : .15;
       for (let i = 1; i <= 5; i++) {
         if (Math.random() < chance) { const m = { ...w }; m.hp = m.max; addMon(G, m); p.stats.caught++; caught = m;
           const nice = m.sh || R.leg || ivp(m) === 100;
