@@ -253,12 +253,17 @@ const T = {};
 T.jornada = () => {
   let h = '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
   let lastReg = '';
+  const regDone = reg => ST.journey.some(c => c.reg === reg && c.league && c.beat);
   ST.journey.forEach((c, ci) => {
-    if (c.reg !== lastReg) { lastReg = c.reg; h += `<h2 style="margin-top:18px">${c.reg === 'johto' ? 'Johto' : 'Kanto'}</h2>`;
+    if (c.reg !== lastReg) { lastReg = c.reg; const done = regDone(c.reg), open = openReg.has(c.reg);
+      h += `<div class="spread" style="margin-top:18px"><h2>${c.reg === 'johto' ? 'Johto' : 'Kanto'}${done ? ' <span class="badge">🏆 Campeão</span>' : ''}</h2>${done ? `<button class="sec sm" data-reg="${c.reg}">${open ? 'Recolher' : 'Ver cidades'}</button>` : ''}</div>`;
       if (c.reg === 'johto' && ST.me.johtoOpen) { h += `<p class="muted">Teto de obediência: Pokémon de outras regiões só lutam aqui até o Nv ${ST.region === 'johto' ? ST.cap : 20 + 10 * ST.journey.filter(x => x.reg === 'johto' && x.beat).length}. Ele sobe 10 a cada insígnia de Johto.</p>`;
         if (!ST.me.elm) h += `<div class="card"><h3>Professor Elm</h3><p class="muted">Bem-vindo a Johto! Escolha seu parceiro desta região. Ele sempre obedece aqui.</p><div class="starters">${[[152, 'Chikorita', 'grass'], [155, 'Cyndaquil', 'fire'], [158, 'Totodile', 'water']].map(([x, n, ty]) => `<button class="mon" data-elm="${x}"><img src="${spr(x)}" alt=""><b>${n}</b>${types([ty])}</button>`).join('')}</div></div>`; } if (!c.routes[0].open && c.reg !== 'kanto') h += '<div class="card empty"><span class="ball big"></span><p class="muted">Abre quando você se tornar Campeão de Kanto.</p></div>'; }
     if (!c.routes[0].open) return;
-    h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${esc(c.badge)}</span>` : ''}</h3>`;
+    if (regDone(c.reg) && !openReg.has(c.reg) && !c.routes.some(r => r.gi === ST.me.route)) return;
+    if (c.beat && !openCity.has(ci)) { const all = c.routes.flatMap(r => [...r.c, ...r.r, ...(r.nt || [])]), uniq = [...new Set(all)], got = uniq.filter(i => ST.me.caught.includes(i)).length, here = c.routes.find(r => r.gi === ST.me.route);
+      h += `<button class="card city spread" data-city="${ci}" style="width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;min-height:0"><span><b>${esc(c.n)}</b> <span class="badge">${esc(c.badge)}</span>${here ? ` <span class="pill">📍 ${esc(here.n)}</span>` : ''}<br><span class="muted small">Concluída · ${got}/${uniq.length} espécies${got === uniq.length ? ' ✦' : ''}</span></span><span class="muted">▸</span></button>`; return; }
+    h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${esc(c.badge)}</span> <button class="sec sm" data-city="${ci}">Recolher</button>` : ''}</h3>`;
     for (const r of c.routes) {
       if (!r.open) { h += `<div class="rt muted">🔒 ${esc(r.n)}</div>`; break; }
       const cc = r.c.filter(i => ST.me.caught.includes(i)).length, rc = r.r.filter(i => ST.me.caught.includes(i)).length;
@@ -275,7 +280,7 @@ T.jornada = () => {
   return h;
 };
 T.time = () => { const t = team(), dis = t.filter(m => m.obey === false).length; return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p>${dis ? `<div class="card"><b>${dis} Pokémon não obedece${dis > 1 ? 'm' : ''} nesta região</b><p class="muted" style="margin:4px 0 0">Pokémon de outra região acima do Nv ${ST.cap} ficam de fora das batalhas aqui. O teto sobe 10 níveis a cada insígnia da região. Pokémon capturados nesta região sempre obedecem.</p></div>` : ''}<div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
-let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto';
+let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto', openCity = new Set(), openReg = new Set();
 T.caixa = () => {
   let l = mons().filter(m => m.loc !== 'team'); const all = l.length;
   if (boxQ.q) l = l.filter(m => m.n.toLowerCase().includes(boxQ.q.toLowerCase())); if (boxQ.sh) l = l.filter(m => m.sh);
@@ -467,6 +472,8 @@ async function onTabClick(e) {
   if ((b = c('[data-prof]'))) return profileModal(b.dataset.prof);
   if ((b = c('[data-rk]'))) { rk = b.dataset.rk; return renderTab(true); }
   if ((b = c('[data-elm]'))) { const r = await api('johtoStarter', { starter: +b.dataset.elm }); if (r.ok) toast('Seu novo parceiro entrou no time!'); return; }
+  if ((b = c('[data-city]'))) { const k = +b.dataset.city; openCity.has(k) ? openCity.delete(k) : openCity.add(k); return renderTab(true); }
+  if ((b = c('[data-reg]'))) { const k = b.dataset.reg; openReg.has(k) ? openReg.delete(k) : openReg.add(k); return renderTab(true); }
   if ((b = c('[data-dexr]'))) { dexReg = b.dataset.dexr; return renderTab(true); }
   if ((b = c('[data-raid]'))) return api('raid', { k: b.dataset.raid });
   if ((b = c('[data-tab]'))) return go(b.dataset.tab);
