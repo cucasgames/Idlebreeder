@@ -116,6 +116,12 @@ async function handle(uid: string, body: any) {
     }
     case 'lead': { const m = mine(G, body.id); if (m.loc !== 'team') fail('Não está no time.'); m.pos = -1; reorder(G); break; }
     case 'toTeam': { const m = mine(G, body.id); if (m.loc !== 'box') fail('Não está na caixa.'); if (teamOf(G).length >= 6) fail('Time cheio (6).'); m.loc = 'team'; m.pos = 99; reorder(G); break; }
+    case 'setTeam': {
+      const ids: string[] = [...new Set((body.ids || []).map(String))].slice(0, 6) as string[]; if (!ids.length) fail('O time precisa de pelo menos 1 Pokémon.');
+      const pick = ids.map(id => { const m = mine(G, id); if (!['team', 'box'].includes(m.loc)) fail(`${g.name(m)} não está disponível (creche, mercado ou troca).`); return m; });
+      for (const m of teamOf(G)) if (!ids.includes(m.id)) m.loc = 'box';
+      pick.forEach((m: any, i: number) => { m.loc = 'team'; m.pos = i; }); reorder(G); break;
+    }
     case 'toBox': { const m = mine(G, body.id); if (m.loc !== 'team') fail('Não está no time.'); if (teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); m.loc = 'box'; reorder(G); break; }
     case 'release': { const m = mine(G, body.id); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
       const c = 10 + m.lv * 2; G.mons = G.mons.filter((x: any) => x.id !== m.id); p.coins += c; reorder(G); g.event(G, `${g.name(m)} foi solto (+${c}₽)`, 'info'); break; }

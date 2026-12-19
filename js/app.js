@@ -115,12 +115,15 @@ const ICON = { jornada: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M
 const BOTTOM = [['jornada', 'Jornada'], ['time', 'Time'], ['loja', 'Loja'], ['social', 'Social'], ['mais', 'Mais']];
 const GROUP = { social: ['mercado', 'trocas', 'pvp', 'raid', 'torre', 'ranking', 'chat'], mais: ['dex', 'creche', 'caixa', 'perfil', 'config'] };
 function shell() {
-  $('app').innerHTML = `<header class="top"><h1 id="home"><span class="ball"></span>Pokemoon</h1><span class="chip" id="hC"></span><span class="chip" id="hB"></span><span class="chip" id="hF" title="Fragmentos Lendários"></span><span class="chip" id="hN"></span></header>
+  $('app').innerHTML = `<header class="top"><h1 id="home"><span class="ball"></span>Pokemoon</h1><span class="chip" id="hC"></span><span class="chip" id="hB"></span><span class="chip" id="hF" title="Fragmentos Lendários"></span><span class="chip" id="hN"></span><button class="chip hbtn" id="hSnd" aria-label="Som"></button><button class="chip hbtn" id="hMe" aria-label="Cartão de treinador">👤</button></header>
   <main><div class="layout"><section class="stage"><div class="scene" id="scene"></div><div class="msg" id="msg"></div>
   <div class="act" id="balls"></div><button class="sec filt" id="filt"></button><div class="routes" id="routes"></div></section>
   <section><div class="tabs" id="tabs"></div><div id="tabc"></div></section></div></main>
   <nav class="bottom" id="bnav"></nav>`;
   $('home').onclick = () => go('jornada');
+  const sndIco = () => { const p = soundPrefs(), on = p.sfx || p.music; $('hSnd').textContent = on ? '🔊' : '🔇'; $('hSnd').title = on ? 'Som ligado (toque pra desligar)' : 'Som desligado (toque pra ligar)'; };
+  sndIco(); $('hSnd').onclick = () => { const p = soundPrefs(), on = !(p.sfx || p.music); setSound('sfx', on); setSound('music', on); resumeAudio(); if (on) sfx('catch'); sndIco(); toast(on ? 'Som e música ligados. Ajuste em Mais → Ajustes.' : 'Som desligado.'); if (tab === 'config') renderTab(true); };
+  $('hMe').onclick = () => go('perfil');
   $('filt').onclick = () => ST.me.zone === 'safari' ? safariLeaveModal() : filterModal();
   $('balls').onclick = e => { const b = e.target.closest('[data-ball]'); if (b) api('ball', { ball: b.dataset.ball }); };
   $('routes').onclick = e => { if (e.target.closest('#safariB')) return ST.me.zone === 'safari' ? safariLeaveModal() : safariModal(); const b = e.target.closest('[data-r]'); if (b && !b.disabled) { if (ST.me.zone === 'safari') api('safariLeave').then(() => api('route', { route: +b.dataset.r })); else api('route', { route: +b.dataset.r }); } };
@@ -303,7 +306,37 @@ T.jornada = () => {
   h += `<div class="card log"><h3>Diário</h3><ul>${ST.me.log.map(l => `<li class="k-${esc(l.k)}">${esc(l.txt)} <span class="muted small">· ${ago(l.at)}</span></li>`).join('') || '<li class="muted">Nada ainda.</li>'}</ul></div>`;
   return h;
 };
-T.time = () => { const t = team(), dis = t.filter(m => m.obey === false).length; return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p>${dis ? `<div class="card"><b>${dis} Pokémon não obedece${dis > 1 ? 'm' : ''} nesta região</b><p class="muted" style="margin:4px 0 0">Pokémon de outra região acima do Nv ${ST.cap} ficam de fora das batalhas aqui. O teto sobe 10 níveis a cada insígnia da região. Pokémon capturados nesta região sempre obedecem.</p></div>` : ''}<div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
+let tSel = null, pcQ = { q: '', sort: 'pdp', mode: 'move' };
+T.time = () => {
+  const t = team(), dis = t.filter(m => m.obey === false).length, sel = tSel && t.find(m => m.id === tSel) ? tSel : (tSel = null);
+  let pc = mons().filter(m => m.loc === 'box'); const nBox = pc.length;
+  if (pcQ.q) pc = pc.filter(m => (m.nk || m.n).toLowerCase().includes(pcQ.q.toLowerCase()) || m.n.toLowerCase().includes(pcQ.q.toLowerCase()));
+  pc.sort((a, b) => pcQ.sort === 'iv' ? b.ivp - a.ivp : pcQ.sort === 'lv' ? b.lv - a.lv : pcQ.sort === 'dex' ? a.s - b.s : pcQ.sort === 'sh' ? (b.sh - a.sh) || b.pdp - a.pdp : b.pdp - a.pdp);
+  const slots = Array.from({ length: 6 }, (_, i) => { const m = t[i]; if (!m) return `<div class="slot empty"><span>+</span><small>vazio</small></div>`;
+    return `<button class="slot ${m.sh ? 'sh' : ''} ${sel === m.id ? 'sel' : ''} ${m.obey === false ? 'dis' : ''}" data-tslot="${esc(m.id)}">${i === 0 ? '<span class="lead">líder</span>' : ''}<img src="${spr(m.s, m.sh)}" alt=""><b>${esc(m.nk || m.n)}</b><small>Nv ${m.lv}</small></button>`; }).join('');
+  const sm = sel && byId(sel), si = sel ? t.findIndex(m => m.id === sel) : -1;
+  return `<div class="card teamb"><div class="spread"><h3>Seu time <span class="muted">${t.length}/6</span></h3><button class="sec sm" id="tBest" title="Coloca os 6 de maior PdP que obedecem">⚡ Melhor time</button></div>
+  <div class="tslots">${slots}</div>
+  ${sm ? `<div class="tbar"><b>${esc(sm.nk || sm.n)}</b><div class="row"><button class="sec sm" data-tmv="-1" ${si <= 0 ? 'disabled' : ''} aria-label="Mover pra esquerda">◀</button><button class="sec sm" data-tmv="1" ${si >= t.length - 1 ? 'disabled' : ''} aria-label="Mover pra direita">▶</button>${si > 0 ? '<button class="sec sm" id="tLead">Líder</button>' : ''}<button class="sec sm" id="tOut" ${t.length <= 1 ? 'disabled' : ''}>Pro PC</button><button class="sec sm" id="tInfo">Detalhes</button></div><p class="muted small">Toque num Pokémon do PC abaixo pra trocar com ${esc(sm.nk || sm.n)}.</p></div>`
+    : `<p class="muted small" style="margin:8px 0 0">Toque num do time pra mover, tornar líder ou mandar pro PC. Toque num do PC pra ${t.length < 6 ? 'colocar no time' : 'escolher quem sai'}.</p>`}
+  ${dis ? `<p class="muted small" style="margin:6px 0 0"><b>${dis} não obedece${dis > 1 ? 'm' : ''} aqui</b> (riscado): Pokémon de outra região acima do Nv ${ST.cap} ficam de fora. O teto sobe 10 níveis por insígnia desta região.</p>` : ''}</div>
+  <div class="card"><div class="spread"><h3>PC <span class="muted">${nBox}</span></h3><div class="seg"><button class="sec sm ${pcQ.mode === 'move' ? 'on' : ''}" data-pcm="move">Tocar = mover</button><button class="sec sm ${pcQ.mode === 'info' ? 'on' : ''}" data-pcm="info">Tocar = ver</button></div></div>
+  <div class="toolbar"><input id="pq" placeholder="Buscar no PC" value="${esc(pcQ.q)}"><select id="ps">${[['pdp', 'Maior PdP'], ['iv', 'Maior IV'], ['lv', 'Maior nível'], ['dex', 'Nº da Pokédex'], ['sh', 'Shinies primeiro']].map(([k, n]) => `<option value="${k}" ${pcQ.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+  ${nBox ? `<div class="grid">${pc.map(m => monCard(m, { act: pcQ.mode === 'move' ? 'pcmon' : 'mon' })).join('') || '<p class="muted">Nada encontrado.</p>'}</div>` : '<p class="muted">O PC está vazio. Capturas com o time cheio vêm pra cá.</p>'}</div>`;
+};
+async function setTeam(ids) {
+  const before = mons().map(m => [m, m.loc, m.pos]);
+  mons().forEach(m => { if (m.loc === 'team' && !ids.includes(m.id)) m.loc = 'box'; }); ids.forEach((id, i) => { const m = byId(id); if (m) { m.loc = 'team'; m.pos = i; } });
+  renderTab(true);
+  const r = await api('setTeam', { ids }); if (!r.ok) { before.forEach(([m, l, p]) => { m.loc = l; m.pos = p; }); renderTab(true); }
+  return r;
+}
+function bestTeam() {
+  const pool = mons().filter(m => ['team', 'box'].includes(m.loc) && m.obey !== false && !(m.rg && m.rg !== ST.region && m.lv > ST.cap)).sort((a, b) => b.pdp - a.pdp).slice(0, 6);
+  if (!pool.length) return toast('Nenhum Pokémon disponível.', true);
+  const cur = team()[0], ids = pool.map(m => m.id); if (cur && ids.includes(cur.id)) { ids.splice(ids.indexOf(cur.id), 1); ids.unshift(cur.id); }
+  setTeam(ids).then(r => r.ok && toast('Time montado com os mais fortes!'));
+}
 let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto', openCity = new Set(), openReg = new Set(), selMode = false, selIds = new Set(), jView = 'lista';
 T.caixa = () => {
   let l = mons().filter(m => m.loc !== 'team'); const all = l.length;
@@ -480,22 +513,40 @@ T.torre = () => {
   <p class="muted small">Prêmios: 40₽ × andar a cada vitória, Fragmento Lendário a cada 10 andares e Ticket de Raid a cada 25.</p></div>
   <div class="card"><div class="spread"><h3>Mais alto da Torre</h3><button class="sec sm" data-refresh="trainers">Atualizar</button></div><div id="towerRank"><p class="muted">Carregando…</p></div></div>`;
 };
-async function dexModal(id) {
-  const m = mons().find(x => x.s === id), caught = ST.me.caught.includes(id);
+const pokeJ = {}; const pj = u => pokeJ[u] || (pokeJ[u] = fetch('https://pokeapi.co/api/v2/' + u).then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { delete pokeJ[u]; throw e; }));
+const SN = ['HP', 'Ataque', 'Defesa', 'At. Esp.', 'Def. Esp.', 'Velocidade'];
+async function dexModal(id, shiny = false) {
+  const mine = owned().filter(x => x.s === id), caught = ST.me.caught.includes(id), best = [...mine].sort((a, b) => b.ivp - a.ivp)[0];
   const where = ST.journey.flatMap(c => c.routes.filter(r => [...r.c, ...r.r, ...(r.nt || [])].includes(id)).map(r => `${r.n}${r.nt && r.nt.includes(id) && !r.c.includes(id) && !r.r.includes(id) ? ' 🌙' : r.r.includes(id) ? ' ★' : ''}`));
-  const raid = (ST.raids || []).find(R => R.id === id);
-  modal(`<div style="text-align:center">${animImg(id, false, false, 'big')}<h2>#${String(id).padStart(3, '0')} ${esc(dexNames[id] ? dexNames[id].n : byDex(id))}</h2><div>${types(dexNames[id] ? dexNames[id].t : (m ? m.t : []))}</div></div>
-  <p id="dexFlav" class="msg">Carregando a descrição…</p><div id="dexInfo" class="muted"></div>
-  <h3 style="margin-top:12px">Onde encontrar</h3><p class="muted">${where.length ? esc(where.join(' · ')) : raid ? 'Raid' : 'Por evolução, creche ou troca.'}${raid && where.length ? ' · Raid' : ''}</p>
-  <p class="muted small">${caught ? '✓ Capturado' : 'Visto, ainda não capturado'}</p>
-  <div class="row">${caught ? `<button class="sec" id="dexHunt">Caçar esta espécie</button>` : ''}<button class="sec" data-close>Fechar</button></div>`, e => { if (e.target.id === 'dexHunt') { closeM(); api('hunt', { species: id }); } });
+  const raid = (ST.raids || []).find(R => R.id === id), tp = (dexNames[id] && dexNames[id].t) || (mine[0] && mine[0].t) || [], nm = dexNames[id] ? dexNames[id].n : byDex(id);
+  const c1 = TC[tp[0]] || '#888', c2 = TC[tp[1] || tp[0]] || c1, seenOk = n => ST.me.caught.includes(n) || ST.me.seen.includes(n);
+  modal(`<div class="dcard" style="--c1:${c1};--c2:${c2}"><div class="dc-top"><span class="dc-no">#${String(id).padStart(3, '0')}</span><button class="dc-sh ${shiny ? 'on' : ''}" id="dcSh" title="Ver versão shiny">✨</button>${animImg(id, shiny, false, 'dc-img')}</div>
+  <div class="dc-body"><h2>${esc(nm)}</h2><p class="muted" id="dcGen" style="margin:0">&nbsp;</p><div>${types(tp)}</div>
+  <p class="dc-flav" id="dcFlav">Carregando…</p>
+  <div class="dc-facts"><div><b id="dcH">–</b><span>altura</span></div><div><b id="dcW">–</b><span>peso</span></div><div><b id="dcCr">–</b><span>captura</span></div></div>
+  <h3>Atributos base</h3><div class="dc-st" id="dcSt"><p class="muted">Carregando…</p></div>
+  <h3>Habilidades</h3><p id="dcAb" class="muted">–</p>
+  <h3>Evoluções</h3><div class="dc-evo" id="dcEvo"><p class="muted">Carregando…</p></div>
+  <h3>Onde encontrar</h3><p class="muted">${where.length ? esc(where.join(' · ')) : raid ? 'Raid' : 'Por evolução, creche ou troca.'}${raid && where.length ? ' · Raid' : ''}</p>
+  <h3>Os seus</h3>${mine.length ? `<p class="muted">${mine.length} no total · ${mine.filter(x => x.sh).length} shiny · melhor IV ${best.ivp}%</p><div class="sp">${mine.slice(0, 8).map(x => `<span data-dmon="${esc(x.id)}" title="Nv ${x.lv} · IV ${x.ivp}%"><img src="${spr(x.s, x.sh)}" alt=""></span>`).join('')}</div>` : `<p class="muted">${caught ? 'Capturado antes, mas nenhum com você agora.' : 'Visto, ainda não capturado.'}</p>`}
+  <div class="row">${caught && ST.me.hunt !== id ? '<button class="sec" id="dexHunt">Caçar esta espécie</button>' : ''}<button class="sec" data-close>Fechar</button></div></div></div>`,
+  e => { const t = e.target; if (t.id === 'dexHunt') { closeM(); return api('hunt', { species: id }); } if (t.closest('#dcSh')) return dexModal(id, !shiny);
+    const ev = t.closest('[data-dexev]'); if (ev && ev.dataset.dexev) return dexModal(+ev.dataset.dexev); const dm = t.closest('[data-dmon]'); if (dm) return monDetail(dm.dataset.dmon); });
+  const set = (k, v) => { const el = $(k); if (el) el.textContent = v; };
   try {
-    const [sp, pk] = await Promise.all([fetch('https://pokeapi.co/api/v2/pokemon-species/' + id).then(r => r.json()), fetch('https://pokeapi.co/api/v2/pokemon/' + id).then(r => r.json())]);
+    const [sp, pk] = await Promise.all([pj('pokemon-species/' + id), pj('pokemon/' + id)]);
     const fl = sp.flavor_text_entries.find(f => f.language.name === 'es') || sp.flavor_text_entries.find(f => f.language.name === 'en');
-    const g = (sp.genera.find(x => x.language.name === 'es') || sp.genera.find(x => x.language.name === 'en') || {}).genus || '';
-    const a = $('dexFlav'), b = $('dexInfo'); if (a) a.textContent = fl ? fl.flavor_text.replace(/[\f\n\r]+/g, ' ') : 'Sem descrição.';
-    if (b) b.textContent = `${g} · ${(pk.height / 10).toLocaleString('pt-BR')} m · ${(pk.weight / 10).toLocaleString('pt-BR')} kg`;
-  } catch { const a = $('dexFlav'); if (a) a.textContent = 'Não deu pra carregar a descrição agora.'; }
+    set('dcFlav', fl ? fl.flavor_text.replace(/[\f\n\r]+/g, ' ') : 'Sem descrição.');
+    set('dcGen', (sp.genera.find(x => x.language.name === 'es') || sp.genera.find(x => x.language.name === 'en') || {}).genus || '');
+    set('dcH', (pk.height / 10).toLocaleString('pt-BR') + ' m'); set('dcW', (pk.weight / 10).toLocaleString('pt-BR') + ' kg'); set('dcCr', Math.round(sp.capture_rate / 255 * 100) + '%');
+    set('dcAb', pk.abilities.map(a => a.ability.name.replace(/-/g, ' ').replace(/\b\w/g, x => x.toUpperCase()) + (a.is_hidden ? ' (oculta)' : '')).join(' · '));
+    const st = pk.stats.map(x => x.base_stat), tot = st.reduce((a, b) => a + b, 0), S = $('dcSt');
+    if (S) S.innerHTML = st.map((v, i) => `<span>${SN[i]}</span><b>${v}</b><div class="bar"><i style="width:${Math.min(100, v / 180 * 100)}%;background:${v >= 100 ? 'var(--gold)' : v >= 70 ? '#4caf50' : v >= 50 ? '#e0b24a' : '#e3352f'}"></i></div>`).join('') + `<span><b>Total</b></span><b>${tot}</b><span></span>`;
+    const ch = await pj('evolution-chain/' + sp.evolution_chain.url.split('/').filter(Boolean).pop());
+    const stages = []; (function walk(n, d) { const sid = +n.species.url.split('/').filter(Boolean).pop(); (stages[d] = stages[d] || []).push(sid); n.evolves_to.forEach(x => walk(x, d + 1)); })(ch.chain, 0);
+    const E = $('dcEvo'); if (E) E.innerHTML = stages.map(g => `<div class="dc-stg">${g.filter(n => n <= 251).map(n => { const ok = seenOk(n); return `<button class="dc-ev ${n === id ? 'cur' : ''}" data-dexev="${ok ? n : ''}" ${ok ? '' : 'disabled'}><img src="${spr(n)}" alt="" style="${ok ? '' : 'filter:brightness(0);opacity:.35'}"><small>${ok ? esc(dexNames[n] ? dexNames[n].n : byDex(n)) : '???'}</small></button>`; }).join('')}</div>`).join('<span class="dc-arr">›</span>') || '<p class="muted">Não evolui.</p>';
+    if (E && stages.length === 1 && stages[0].length === 1) E.innerHTML = '<p class="muted">Não evolui.</p>';
+  } catch { set('dcFlav', 'Não deu pra carregar os dados agora. Tente de novo em instantes.'); }
 }
 T.config = () => `<div class="card"><h3>Som</h3><label class="opt" for="sSfx"><input type="checkbox" id="sSfx" ${soundPrefs().sfx ? 'checked' : ''}><span><b>Efeitos sonoros</b><small>Golpes, capturas, shinies e evoluções</small></span></label><label class="opt" for="sMus"><input type="checkbox" id="sMus" ${soundPrefs().music ? 'checked' : ''}><span><b>Música 8-bit</b><small>Melodia original em loop</small></span></label></div>
 <div class="card"><h3>Notificações no celular</h3><p class="muted" id="pushInfo">${pushInfo()}</p><div class="row"><button id="pushOn">Ativar avisos</button><button class="sec" id="pushOff">Desativar</button></div><p class="muted"><small>Avisa quando um ovo fica pronto, alguém te oferece troca, aceita sua troca, compra seu Pokémon no mercado ou sai sua troca surpresa. No iPhone, primeiro adicione o Pokemoon à tela inicial e abra por lá.</small></p></div>
@@ -541,6 +592,17 @@ async function onTabClick(e) {
   const t = e.target, c = s => t.closest(s);
   let b;
   if ((b = c('[data-mon]'))) return monDetail(b.dataset.mon);
+  if ((b = c('[data-tslot]'))) { tSel = tSel === b.dataset.tslot ? null : b.dataset.tslot; return renderTab(true); }
+  if ((b = c('[data-pcm]'))) { pcQ.mode = b.dataset.pcm; return renderTab(true); }
+  if ((b = c('[data-tmv]'))) { const ids = team().map(m => m.id), i = ids.indexOf(tSel), j = i + +b.dataset.tmv; if (i < 0 || j < 0 || j >= ids.length) return; [ids[i], ids[j]] = [ids[j], ids[i]]; return setTeam(ids); }
+  if (t.id === 'tLead') { const ids = team().map(m => m.id).filter(x => x !== tSel); ids.unshift(tSel); return setTeam(ids); }
+  if (t.id === 'tOut') { const ids = team().map(m => m.id).filter(x => x !== tSel); tSel = null; return setTeam(ids); }
+  if (t.id === 'tInfo') return monDetail(tSel);
+  if (t.id === 'tBest') return bestTeam();
+  if ((b = c('[data-pcmon]'))) { const id = b.dataset.pcmon, ids = team().map(m => m.id), m = byId(id);
+    if (tSel && ids.includes(tSel)) { ids[ids.indexOf(tSel)] = id; tSel = id; const r = await setTeam(ids); if (r.ok) toast(`${m.nk || m.n} entrou no time.`); return; }
+    if (ids.length < 6) { ids.push(id); const r = await setTeam(ids); if (r.ok) toast(`${m.nk || m.n} entrou no time.`); return; }
+    return toast('Time cheio: toque primeiro em quem vai sair do time.'); }
   if ((b = c('[data-fight]'))) return api('route_fight', { gi: +b.dataset.fight });
   if ((b = c('[data-gym]'))) return api('gym', { ci: +b.dataset.gym });
   if ((b = c('[data-leg]'))) return api('legend', { i: +b.dataset.leg });
@@ -584,6 +646,7 @@ function onTabSubmit(e) { if (e.target.id === 'chatF') { e.preventDefault(); con
 function onTabInput(e) {
   const t = e.target;
   if (t.id === 'sSfx') { setSound('sfx', t.checked); if (t.checked) sfx('catch'); return; } if (t.id === 'sMus') return setSound('music', t.checked);
+  if (t.id === 'pq') { pcQ.q = t.value; return reGrid(); } if (t.id === 'ps') { pcQ.sort = t.value; return renderTab(true); }
   if (t.id === 'bq') { boxQ.q = t.value; return reGrid(); } if (t.id === 'bs') { boxQ.sort = t.value; return renderTab(true); } if (t.id === 'bsh') { boxQ.sh = t.checked; return renderTab(true); }
   if (t.id === 'mq') { mk.q = t.value; return reGrid(); } if (t.id === 'ms') { mk.sort = t.value; return renderTab(true); } if (t.id === 'msh') { mk.sh = t.checked; return renderTab(true); }
 }

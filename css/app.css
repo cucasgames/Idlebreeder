@@ -262,3 +262,38 @@ nav.bottom svg{width:24px;height:24px}
 .tower .tstats span{font-size:13px;color:var(--mut);font-weight:700}
 .dlg img.big{width:140px;height:140px;object-fit:contain}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* v1.2: botões do topo, montar time, cartão da Pokédex */
+.hbtn{border:0;color:#fff;cursor:pointer;min-height:34px;font-size:16px;padding:3px 10px}
+.hbtn:hover{background:rgba(0,0,0,.4)}
+.tslots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+@media(max-width:520px){.tslots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.slot{position:relative;background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:6px 4px;text-align:center;color:var(--ink);cursor:pointer;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:inherit}
+.slot img{width:64px;height:64px;image-rendering:pixelated}
+.slot b{font-size:13px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.slot small{font-size:12px;color:var(--mut)}
+.slot.sh{border-color:var(--gold);background:linear-gradient(160deg,light-dark(#fff4c9,#3d3412),var(--card2) 70%)}
+.slot.sel{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue);transform:translateY(-2px)}
+.slot.dis img{opacity:.45;filter:grayscale(1)}.slot.dis b{text-decoration:line-through}
+.slot.empty{border-style:dashed;cursor:default;color:var(--mut)}.slot.empty span{font-size:28px;font-weight:800;line-height:1}
+.slot .lead{position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:99px;font-size:10px;font-weight:800;padding:0 6px}
+.tbar{margin-top:10px;padding:10px;border-radius:14px;background:var(--card2);border:2px solid var(--blue)}
+.tbar .row{margin-top:6px}.tbar .row button{flex:1 1 auto}
+.dlg:has(.dcard){padding:0;overflow:auto}
+.dcard .dc-top{position:relative;background:linear-gradient(135deg,var(--c1),var(--c2));padding:18px 16px 8px;text-align:center;border-radius:21px 21px 0 0}
+.dcard .dc-img{width:150px;height:150px;image-rendering:pixelated;object-fit:contain;filter:drop-shadow(0 6px 0 rgba(0,0,0,.18))}
+.dc-no{position:absolute;top:12px;left:16px;color:#fff;font-weight:900;font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.dc-sh{position:absolute;top:10px;right:12px;background:rgba(0,0,0,.25);border:0;border-radius:99px;width:44px;height:44px;font-size:20px;cursor:pointer;filter:grayscale(1)}
+.dc-sh.on{filter:none;background:rgba(255,215,0,.45)}
+.dc-body{padding:14px max(18px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px))}
+.dc-body h2{margin:0}.dc-body h3{margin:16px 0 6px;font-size:15px}
+.dc-flav{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.dc-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.dc-facts div{background:var(--card);border-radius:12px;padding:6px}.dc-facts b{display:block;font-size:17px}.dc-facts span{font-size:12px;color:var(--mut)}
+.dc-st{display:grid;grid-template-columns:6.2em 2.4em minmax(0,1fr);gap:4px 8px;font-size:14px;align-items:center}
+.dc-evo{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dc-stg{display:flex;flex-direction:column;gap:4px}
+.dc-ev{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:4px 6px;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;min-width:72px}
+.dc-ev.cur{border-color:var(--c1)}.dc-ev:disabled{cursor:default}
+.dc-ev img{width:56px;height:56px;image-rendering:pixelated}.dc-ev small{font-size:12px}
+.dc-arr{font-size:24px;color:var(--mut);font-weight:800}
+.sp [data-dmon]{cursor:pointer}
