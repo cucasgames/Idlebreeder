@@ -27,7 +27,7 @@ const store = {
 const D = E.makeDex(store);
 
 /* ---------- carregar / salvar jogador ---------- */
-const toRow = (G: any, m: any) => ({ id: m.id, species: m.species, data: { lv: m.lv, xp: m.xp, iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn, mv: m.mv, hp: m.hp }, loc: m.loc, pos: m.pos, pdp: G.game.pdp(m), ivp: G.game.ivp(m), shiny: !!m.sh });
+const toRow = (G: any, m: any) => ({ id: m.id, species: m.species, data: { lv: m.lv, xp: m.xp, iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn, mv: m.mv, hp: m.hp, rg: m.rg || 'kanto' }, loc: m.loc, pos: m.pos, pdp: G.game.pdp(m), ivp: G.game.ivp(m), shiny: !!m.sh });
 const fromRow = (r: any) => ({ id: r.id, species: r.species, ...r.data, loc: r.loc, pos: r.pos });
 
 async function load(uid: string) {
@@ -64,8 +64,8 @@ async function state(G: any, extra: any = {}) {
   const p = G.p;
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
-      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
-    mons: G.mons.map((m: any) => g.view(m)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, 'kanto') >= R.b })), ...extra };
+      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
+    mons: G.mons.map((m: any) => ({ ...g.view(m), obey: g.obeys(p, m, g.regionOf(p)) })), region: g.regionOf(p), cap: g.capFor(p, g.regionOf(p)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, 'kanto') >= R.b })), ...extra };
 }
 
 /* ---------- ações ---------- */
@@ -176,6 +176,12 @@ async function handle(uid: string, body: any) {
       extra.wonder = got ? { got, gave: snap } : { waiting: snap }; break;
     }
     case 'wonderCancel': { await save(G); G.saved = true; const { error } = await db.rpc('wonder_cancel', { p_uid: uid, p_id: Number(body.wid) }); if (error) fail(error.message); break; }
+    case 'johtoStarter': {
+      if (!g.johtoOpen(p)) fail('Johto ainda não abriu pra você.'); if (p.elm) fail('Você já recebeu seu inicial de Johto.');
+      const st = Number(body.starter); if (![152, 155, 158].includes(st)) fail('Inicial inválido.');
+      const m = await g.newMon(st, 15, { ot: uid, otn: p.name }); m.rg = 'johto'; g.addMon(G, m); p.elm = st; p.caught[st] = 1;
+      g.event(G, `O Professor Elm te deu ${g.name(m)}${m.sh ? ' SHINY ✨' : ''}!`, m.sh ? 'shiny' : 'catch', m.sh ? m : null); break;
+    }
     case 'fragTicket': { if (p.frag < E.FRAG_PER_TICKET) fail(`Precisa de ${E.FRAG_PER_TICKET} fragmentos.`); p.frag -= E.FRAG_PER_TICKET; p.items.ticket = (p.items.ticket || 0) + 1; g.event(G, `Trocou ${E.FRAG_PER_TICKET} fragmentos por 1 Ticket de Raid`, 'shop'); break; }
     case 'list': {
       B(G, 2, 'O mercado'); const m = mine(G, body.id), price = Math.round(+body.price);

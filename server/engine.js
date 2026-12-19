@@ -182,6 +182,10 @@ export function makeGame(D) {
   const maxDex = p => johtoOpen(p) ? 251 : 151;
   const regionBadges = (p, reg) => CITIES.filter((c, ci) => c.reg === reg && p.beat['g' + ci]).length;
   const rolls = p => 1 + (kanto(p) >= 151 ? 2 : 0) + (johto(p) >= 100 ? 2 : 0);
+  // obediência: Pokémon de outra região acima do teto não lutam na Jornada desta região
+  const regionOf = p => (CITIES[(ROUTES[p.route] || ROUTES[0]).ci] || CITIES[0]).reg;
+  const capFor = (p, reg) => reg === 'kanto' ? 999 : 20 + 10 * regionBadges(p, reg);
+  const obeys = (p, m, reg) => (m.rg || 'kanto') === reg || m.lv <= capFor(p, reg);
   const chainBonus = (p, sp) => p.hunt && p.hunt === sp ? (p.chain >= 31 ? 3 : p.chain >= 21 ? 2 : p.chain >= 11 ? 1 : 0) : 0;
   const unlocked = (p, gi) => { if (gi === 0) return true; const R = ROUTES[gi]; if (!R) return false;
     if (R.ri > 0) return !!beat(p, 'r' + (gi - 1));
@@ -195,7 +199,7 @@ export function makeGame(D) {
   function chooseBall(p, best) { const have = BALLS.filter(b => p.balls[b.k] > 0); if (!have.length) return null; if (best) return have[have.length - 1]; return have.find(b => b.k === p.ball) || have[0]; }
   function event(G, txt, k = 'info', feed) { G.p.log.unshift({ at: G.now, txt, k }); G.p.log = G.p.log.slice(0, 40); G.events.push({ txt, k }); if (feed) G.feed.push({ kind: k, text: txt, species: feed.species, shiny: !!feed.sh }); }
   function addMon(G, m) {
-    m.ot = m.ot || G.uid; m.otn = m.otn || G.p.name;
+    m.ot = m.ot || G.uid; m.otn = m.otn || G.p.name; m.rg = m.rg || (G.p.zone === 'safari' ? 'kanto' : regionOf(G.p));
     const t = team(G); if (t.length < 6) { m.loc = 'team'; m.pos = t.length ? Math.max(...t.map(x => x.pos)) + 1 : 0; } else m.loc = 'box';
     G.mons.push(m); G.p.caught[m.species] = 1; G.p.seen[m.species] = 1;
     if (m.sh) G.p.stats.shinies++;
@@ -240,8 +244,9 @@ export function makeGame(D) {
     const sp0 = pool[rnd(0, pool.length - 1)];
     const w = await newMon(sp0, rnd(r.min, r.max), { rolls: rolls(p) + chainBonus(p, sp0) });
     await loadMoves([w]); p.seen[w.species] = 1;
-    const tm = team(G); await loadMoves(tm);
+    const reg = CITIES[r.ci].reg, tm = team(G).filter(m => obeys(p, m, reg)); await loadMoves(tm);
     let want = wantCatch(p, w, false); const fr = record ? [] : null;
+    if (!tm.length) { if (fr) p.scene = { at: t, route: p.route, night, frames: [{ t: `Nenhum Pokémon do seu time obedece aqui (teto Nv ${capFor(p, reg)}). Capture Pokémon desta região!`, w: snap(w), p: null }] }; return; }
     const F = (txt, L) => fr && fr.push({ t: txt, w: snap(w), p: snap(L) });
     F(w.sh ? `✨ Um ${name(w)} SHINY apareceu! ✨` : `Um ${name(w)} selvagem (Nv ${w.lv}) apareceu!`, tm.find(m => m.hp > 0));
     if (w.sh) G.sum.shinySeen++;
@@ -345,8 +350,9 @@ export function makeGame(D) {
   async function tMon(id, lv, iv) { const m = await newMon(id, lv, { iv: Array(6).fill(Math.min(31, Math.round(iv))), nat: 0, g: null }); m.sh = false; return m; }
   function trainerDef(p, gi) { const tr = ROUTES[gi].tr; if (!tr.rival) return tr; const c = CNT[p.starter] || 4; return { n: 'Rival', t: tr.rival === 1 ? [[16, 8], [c, 9]] : [[17, 17], [63, 16], [19, 15], [c + 1, 18]], iv: 15 }; }
   async function buildT(tr, iv, plus = 0) { const out = []; for (const [id, lv] of tr.t) out.push(await tMon(id, Math.min(100, lv + plus), (tr.iv || iv) + plus / 2)); await loadMoves(out); return out; }
-  async function chainFight(G, list) {
-    await prepAll(G); let cur = team(G).map(m => ({ ...m, hp: m.max })); const log = []; let win = 1;
+  async function chainFight(G, list, reg = 'kanto') {
+    await prepAll(G); let cur = team(G).filter(m => obeys(G.p, m, reg)).map(m => ({ ...m, hp: m.max })); const log = []; let win = 1;
+    if (!cur.length) return { win: 2, log: [{ t: `Nenhum Pokémon do seu time obedece nesta região (teto Nv ${capFor(G.p, reg)}).`, a: null, b: snap(list[0].team[0]) }] };
     for (const [k, x] of list.entries()) {
       const alive = cur.filter(m => m.hp > 0);
       log.push({ t: `${x.n} quer batalhar!${k && list.length > 1 ? ' (sem cura entre as lutas)' : ''}`, a: snap(alive[0]), b: snap(x.team[0]) });
@@ -358,7 +364,7 @@ export function makeGame(D) {
   }
   async function fightRoute(G, gi) {
     const p = G.p; if (!ROUTES[gi] || !unlocked(p, gi)) throw new Error('Rota bloqueada.'); if (!commonsDone(p, gi)) throw new Error('Pegue todos os comuns da rota primeiro.');
-    const tr = trainerDef(p, gi), res = await chainFight(G, [{ n: tr.n, team: await buildT(tr, 10) }]);
+    const tr = trainerDef(p, gi), res = await chainFight(G, [{ n: tr.n, team: await buildT(tr, 10) }], CITIES[ROUTES[gi].ci].reg);
     if (res.win === 1) { const first = !beat(p, 'r' + gi); p.beat['r' + gi] = beat(p, 'r' + gi) + 1;
       if (first) { const c = 50 * Math.max(...tr.t.map(x => x[1])); p.coins += c; event(G, `Venceu ${tr.n}! +${c}₽${ROUTES[gi + 1] && unlocked(p, gi + 1) ? ' · ' + ROUTES[gi + 1].n + ' liberada!' : ''}`, 'win'); } else event(G, `Venceu ${tr.n} de novo.`, 'win'); }
     else event(G, `${tr.n} venceu. Fortaleça seu time.`, 'lose');
@@ -369,7 +375,7 @@ export function makeGame(D) {
     const g = c.gym, n = beat(p, 'g' + ci), plus = n * 10, list = [];
     for (const tr of g.tr) list.push({ n: tr.n, team: await buildT(tr, 15, plus) });
     list.push({ n: g.leader.n, team: await buildT(g.leader, 20, plus) });
-    const res = await chainFight(G, list);
+    const res = await chainFight(G, list, c.reg);
     if (res.win === 1) {
       p.beat['g' + ci] = n + 1; const rw = g.reward; p.coins += rw.coins * (n + 1);
       if (!n) { if (rw.great) p.balls.great += rw.great; if (rw.ultra) p.balls.ultra += rw.ultra; if (rw.stone) p.items.stone = (p.items.stone || 0) + rw.stone;
@@ -441,7 +447,7 @@ export function makeGame(D) {
   function view(m) {
     const st = stats(m);
     return { id: m.id, s: m.species, n: name(m), t: types(m), lv: m.lv, xp: m.xp, nx: need(m.lv + 1), px: need(m.lv), iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn,
-      mv: m.mv.map(n => ({ n: cap(n), ...(mvCache[n] || { p: 40, t: 'normal' }) })), hp: m.hp, max: st[0], st, pdp: pdp(m), ivp: ivp(m), loc: m.loc, pos: m.pos };
+      mv: m.mv.map(n => ({ n: cap(n), ...(mvCache[n] || { p: 40, t: 'normal' }) })), hp: m.hp, max: st[0], st, pdp: pdp(m), ivp: ivp(m), loc: m.loc, pos: m.pos, rg: m.rg || 'kanto' };
   }
   async function viewAsync(m) { await prep(m); await loadMoves([m]); return view(m); }
   function journey(p) {
@@ -449,5 +455,5 @@ export function makeGame(D) {
       gym: { tr: c.gym.tr.map(t => t.n), leader: c.gym.leader.n },
       routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, nt: r.nt || [], tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
   }
-  return { newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
+  return { regionOf, capFor, obeys, newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
 }

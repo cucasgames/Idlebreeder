@@ -212,7 +212,7 @@ function filterModal() {
 
 /* ================= cartões ================= */
 function monCard(m, o = {}) {
-  const tag = m.loc === 'dc' ? 'creche' : m.loc === 'market' ? 'à venda' : m.loc === 'trade' ? 'em troca' : o.lead ? 'líder' : '';
+  const tag = m.loc === 'dc' ? 'creche' : m.loc === 'market' ? 'à venda' : m.loc === 'trade' ? 'em troca' : m.loc === 'team' && m.obey === false ? 'não obedece' : o.lead ? 'líder' : '';
   return `<button class="mon ${m.sh ? 'sh' : ''} ${o.lead ? 'lead' : ''} ${o.sel ? 'sel' : ''}" data-${o.act || 'mon'}="${esc(m.id)}">${o.ord ? `<span class="ord">${o.ord}</span>` : ''}${tag ? `<span class="tag">${tag}</span>` : ''}<img src="${spr(m.s, m.sh)}" alt="" loading="lazy"><b>${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</b><small>Nv ${m.lv} · PdP ${m.pdp}</small>${tierB(m.ivp)}</button>`;
 }
 function monDetail(id) {
@@ -254,7 +254,9 @@ T.jornada = () => {
   let h = '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
   let lastReg = '';
   ST.journey.forEach((c, ci) => {
-    if (c.reg !== lastReg) { lastReg = c.reg; h += `<h2 style="margin-top:18px">${c.reg === 'johto' ? 'Johto' : 'Kanto'}</h2>`; if (!c.routes[0].open && c.reg !== 'kanto') h += '<div class="card empty"><span class="ball big"></span><p class="muted">Abre quando você se tornar Campeão de Kanto.</p></div>'; }
+    if (c.reg !== lastReg) { lastReg = c.reg; h += `<h2 style="margin-top:18px">${c.reg === 'johto' ? 'Johto' : 'Kanto'}</h2>`;
+      if (c.reg === 'johto' && ST.me.johtoOpen) { h += `<p class="muted">Teto de obediência: Pokémon de outras regiões só lutam aqui até o Nv ${ST.region === 'johto' ? ST.cap : 20 + 10 * ST.journey.filter(x => x.reg === 'johto' && x.beat).length}. Ele sobe 10 a cada insígnia de Johto.</p>`;
+        if (!ST.me.elm) h += `<div class="card"><h3>Professor Elm</h3><p class="muted">Bem-vindo a Johto! Escolha seu parceiro desta região. Ele sempre obedece aqui.</p><div class="starters">${[[152, 'Chikorita', 'grass'], [155, 'Cyndaquil', 'fire'], [158, 'Totodile', 'water']].map(([x, n, ty]) => `<button class="mon" data-elm="${x}"><img src="${spr(x)}" alt=""><b>${n}</b>${types([ty])}</button>`).join('')}</div></div>`; } if (!c.routes[0].open && c.reg !== 'kanto') h += '<div class="card empty"><span class="ball big"></span><p class="muted">Abre quando você se tornar Campeão de Kanto.</p></div>'; }
     if (!c.routes[0].open) return;
     h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${esc(c.badge)}</span>` : ''}</h3>`;
     for (const r of c.routes) {
@@ -272,7 +274,7 @@ T.jornada = () => {
   h += `<div class="card log"><h3>Diário</h3><ul>${ST.me.log.map(l => `<li class="k-${esc(l.k)}">${esc(l.txt)} <span class="muted small">· ${ago(l.at)}</span></li>`).join('') || '<li class="muted">Nada ainda.</li>'}</ul></div>`;
   return h;
 };
-T.time = () => { const t = team(); return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p><div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
+T.time = () => { const t = team(), dis = t.filter(m => m.obey === false).length; return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p>${dis ? `<div class="card"><b>${dis} Pokémon não obedece${dis > 1 ? 'm' : ''} nesta região</b><p class="muted" style="margin:4px 0 0">Pokémon de outra região acima do Nv ${ST.cap} ficam de fora das batalhas aqui. O teto sobe 10 níveis a cada insígnia da região. Pokémon capturados nesta região sempre obedecem.</p></div>` : ''}<div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
 let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto';
 T.caixa = () => {
   let l = mons().filter(m => m.loc !== 'team'); const all = l.length;
@@ -464,6 +466,7 @@ async function onTabClick(e) {
   if ((b = c('[data-chal]'))) return challenge(b.dataset.chal);
   if ((b = c('[data-prof]'))) return profileModal(b.dataset.prof);
   if ((b = c('[data-rk]'))) { rk = b.dataset.rk; return renderTab(true); }
+  if ((b = c('[data-elm]'))) { const r = await api('johtoStarter', { starter: +b.dataset.elm }); if (r.ok) toast('Seu novo parceiro entrou no time!'); return; }
   if ((b = c('[data-dexr]'))) { dexReg = b.dataset.dexr; return renderTab(true); }
   if ((b = c('[data-raid]'))) return api('raid', { k: b.dataset.raid });
   if ((b = c('[data-tab]'))) return go(b.dataset.tab);
