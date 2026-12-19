@@ -498,10 +498,38 @@ async function dexModal(id) {
   } catch { const a = $('dexFlav'); if (a) a.textContent = 'Não deu pra carregar a descrição agora.'; }
 }
 T.config = () => `<div class="card"><h3>Som</h3><label class="opt" for="sSfx"><input type="checkbox" id="sSfx" ${soundPrefs().sfx ? 'checked' : ''}><span><b>Efeitos sonoros</b><small>Golpes, capturas, shinies e evoluções</small></span></label><label class="opt" for="sMus"><input type="checkbox" id="sMus" ${soundPrefs().music ? 'checked' : ''}><span><b>Música 8-bit</b><small>Melodia original em loop</small></span></label></div>
+<div class="card"><h3>Notificações no celular</h3><p class="muted" id="pushInfo">${pushInfo()}</p><div class="row"><button id="pushOn">Ativar avisos</button><button class="sec" id="pushOff">Desativar</button></div><p class="muted"><small>Avisa quando um ovo fica pronto, alguém te oferece troca, aceita sua troca, compra seu Pokémon no mercado ou sai sua troca surpresa. No iPhone, primeiro adicione o Pokemoon à tela inicial e abra por lá.</small></p></div>
 <div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
 <div class="card"><h3>Conta</h3><p class="muted">${session && session.user && session.user.user_metadata?.guest ? 'Conta de convidado: o acesso fica salvo neste aparelho e neste navegador. Se limpar os dados do navegador ou trocar de aparelho, use o Backup abaixo.' : 'Logado como ' + esc(session && session.user ? session.user.email || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
 ${session && session.user && session.user.user_metadata?.guest ? `<div class="card"><h3>Backup do convidado</h3><p class="muted">Guarde esse código num lugar seguro. Pra entrar em outro aparelho, cole ele lá na tela de login.</p><textarea readonly id="gcode">${esc(btoa(JSON.stringify(guestCreds() || {})))}</textarea></div>` : ''}
 <div class="card"><h3>Sobre</h3><p class="muted">Pokemoon é um projeto de fã, sem fins lucrativos, feito pra jogar entre amigos. Dados e imagens da PokéAPI. Pokémon é marca da Nintendo, Creatures e Game Freak.</p><p class="muted">Instale como app: no celular, use "Adicionar à tela inicial" no menu do navegador.</p></div>`;
+
+/* ================= NOTIFICAÇÕES ================= */
+const PUSH_FN = SUPABASE_URL + '/functions/v1/push';
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function pushInfo() {
+  if (!pushOk()) return 'Este navegador não aceita notificações. No iPhone, instale o app na tela inicial primeiro.';
+  if (Notification.permission === 'denied') return 'As notificações estão bloqueadas nas configurações do navegador para este site.';
+  return Notification.permission === 'granted' ? 'Permissão dada. Toque em Ativar se ainda não recebeu nenhum aviso neste aparelho.' : 'Desativadas neste aparelho.';
+}
+const b64ToU8 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+async function pushOn() {
+  if (!pushOk()) return toast('Este navegador não aceita notificações.', true);
+  try {
+    if (await Notification.requestPermission() !== 'granted') return toast('Permissão negada.', true);
+    const reg = await navigator.serviceWorker.ready;
+    const { publicKey } = await (await fetch(PUSH_FN)).json();
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) { try { await sub.unsubscribe(); } catch {} }
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) });
+    const r = await api('pushSub', { sub: sub.toJSON() }); if (r.ok) toast('Notificações ativadas neste aparelho!');
+  } catch (e) { toast('Não deu pra ativar: ' + (e.message || e), true); }
+  renderTab(true);
+}
+async function pushOff() {
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api('pushUnsub', { endpoint: sub.endpoint }, true); await sub.unsubscribe(); } toast('Notificações desativadas.'); } catch { toast('Não deu pra desativar.', true); }
+  renderTab(true);
+}
 
 async function afterTab() {
   if (tab === 'torre' && !locked(1)) { const l = (await trainers()).filter(x => x.tower > 0).sort((a, b) => b.tower - a.tower).slice(0, 20); const el = $('towerRank'); if (el) el.innerHTML = l.map((x, i) => `<div class="rank ${x.id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><img src="${spr(x.avatar)}" alt=""><b>${esc(x.name)}</b><span>andar ${x.tower}</span></div>`).join('') || '<p class="muted">Ninguém subiu ainda. Seja o primeiro!</p>'; }
@@ -548,6 +576,8 @@ async function onTabClick(e) {
   if (t.id === 'defEdit') return defenseModal();
   if (t.id === 'fragT') return api('fragTicket');
   if (t.id === 'dcIn') return api('dcPut', { id: $('dcSel').value });
+  if (t.id === 'pushOn') return pushOn();
+  if (t.id === 'pushOff') return pushOff();
   if (t.id === 'logout') { await sb.auth.signOut(); location.reload(); }
 }
 function onTabSubmit(e) { if (e.target.id === 'chatF') { e.preventDefault(); const i = $('chatIn'), v = i.value.trim(); if (!v) return; i.value = ''; api('chat', { text: v }, false); } }

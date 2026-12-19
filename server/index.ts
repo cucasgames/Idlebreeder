@@ -43,6 +43,9 @@ async function load(uid: string) {
 }
 const toRowLite = (r: any) => ({ species: r.species, data: r.data, loc: r.loc, pos: r.pos });
 
+async function notify(user: string, title: string, text: string) {
+  try { const { count } = await db.from('push_subs').select('endpoint', { count: 'exact', head: true }).eq('user_id', user); if (count) await db.from('push_queue').insert({ user_id: user, title, body: text }); } catch (_) { /* sem push */ }
+}
 async function save(G: any) {
   const ups: any[] = [], keep = new Set<string>();
   for (const m of G.mons) {
@@ -174,6 +177,7 @@ async function handle(uid: string, body: any) {
       const { data: pend } = await db.from('wonder').select('id').eq('owner', uid).eq('status', 'open'); if (pend && pend.length >= 3) fail('Você já tem 3 Pokémon esperando na troca surpresa.');
       const snap = g.view(m); m.loc = 'trade'; reorder(G); await save(G); G.saved = true;
       const { data: got, error } = await db.rpc('wonder_trade', { p_uid: uid, p_pid: m.id, p_name: p.name, p_snap: snap }); if (error) fail(error.message);
+      if (got) { const { data: w } = await db.from('wonder').select('owner').eq('pokemon_id', m.id).eq('status', 'done').neq('owner', uid).limit(1); if (w && w[0]) await notify(w[0].owner, '🎁 Troca surpresa!', `Sua troca surpresa saiu: você recebeu ${g.name(m)} de ${p.name}.`); }
       extra.wonder = got ? { got, gave: snap } : { waiting: snap }; break;
     }
     case 'wonderCancel': { await save(G); G.saved = true; const { error } = await db.rpc('wonder_cancel', { p_uid: uid, p_id: Number(body.wid) }); if (error) fail(error.message); break; }
@@ -219,6 +223,7 @@ async function handle(uid: string, body: any) {
       p.coins -= Number(l.price); await save(G); G.saved = true;
       const { error } = await db.rpc('buy_listing', { p_uid: uid, p_lid: l.id, p_name: p.name, p_tax: E.MARKET_TAX });
       if (error) { await db.rpc('credit_inbox', { uid, amount: Number(l.price) }); fail('Compra falhou: ' + error.message); }
+      await notify(l.seller, '💰 Venda no mercado!', `${p.name} comprou seu ${l.snapshot.n} por ${l.price}₽.`);
       await db.from('feed').insert({ user_id: uid, name: p.name, kind: 'market', text: `${p.name} comprou ${l.snapshot.n}${l.shiny ? ' SHINY' : ''} de ${l.seller_name} por ${l.price}₽`, species: l.species, shiny: l.shiny });
       break;
     }
@@ -230,16 +235,24 @@ async function handle(uid: string, body: any) {
       const { data: lk } = await db.from('pokemon').update({ loc: 'trade' }).eq('id', m.id).eq('owner', uid).in('loc', ['team', 'box']).select('id'); if (!lk || !lk.length) fail('Esse Pokémon não está disponível.');
       const { error } = await db.from('trades').insert({ from_user: uid, from_name: p.name, to_user: to.id, to_name: to.name, offer_id: m.id, offer_snap: snap, want_id: want ? want.id : null, want_snap: want });
       if (error) { await db.from('pokemon').update({ loc: 'box' }).eq('id', m.id).eq('owner', uid); fail(error.message); }
+      await notify(to.id, '🔄 Proposta de troca', `${p.name} quer trocar ${snap.n} com você.`);
       break;
     }
     case 'tradeAnswer': {
       const id = Number(body.trade), ok = !!body.accept, give = body.give ? String(body.give) : null;
       if (ok && give) { const m = mine(G, give); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.'); }
       await save(G); G.saved = true;
+      const { data: tr } = await db.from('trades').select('from_user,offer_snap').eq('id', id).maybeSingle();
       const { error } = await db.rpc('answer_trade', { p_uid: uid, p_tid: id, p_accept: ok, p_give: give }); if (error) fail(error.message);
+      if (tr) await notify(tr.from_user, ok ? '✅ Troca aceita!' : '❌ Troca recusada', `${p.name} ${ok ? 'aceitou' : 'recusou'} sua troca de ${tr.offer_snap?.n || 'Pokémon'}.`);
       break;
     }
     case 'tradeCancel': { await save(G); G.saved = true; const { error } = await db.rpc('cancel_trade', { p_uid: uid, p_tid: Number(body.trade) }); if (error) fail(error.message); break; }
+    case 'pushSub': {
+      const sub = body.sub || {}; const ep = String(sub.endpoint || ''); if (!/^https:\/\//.test(ep) || ep.length > 1000) fail('Inscrição inválida.');
+      const { error } = await db.from('push_subs').upsert({ endpoint: ep, user_id: uid, sub }); if (error) fail(error.message); break;
+    }
+    case 'pushUnsub': { await db.from('push_subs').delete().eq('endpoint', String(body.endpoint || '')).eq('user_id', uid); break; }
     case 'chat': {
       const text = String(body.text || '').trim().slice(0, 240); if (!text) fail('Mensagem vazia.');
       const { data: last } = await db.from('chat').select('at').eq('user_id', uid).order('id', { ascending: false }).limit(1);
