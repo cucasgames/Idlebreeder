@@ -1,5 +1,5 @@
 // Pokemoon — servidor (Supabase Edge Function "game")
-import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import * as E from './engine.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
