@@ -157,9 +157,10 @@ export function makeDex(store) {
     await store.set(key, v);
     return v;
   }
-  const mon = id => cached('mon:' + id, 'pokemon/' + id, d => {
+  const mon = id => cached('m2:' + id, 'pokemon/' + id, d => {
     const lm = d.moves.map(m => { const v = m.version_group_details.filter(x => x.move_learn_method.name === 'level-up'); return v.length ? [m.move.name, Math.min(...v.map(x => x.level_learned_at))] : null; }).filter(Boolean).sort((a, b) => a[1] - b[1]);
-    return { n: d.name, t: d.types.map(x => x.type.name), st: d.stats.map(x => x.base_stat), b: d.base_experience || 60, lm };
+    const em = d.moves.filter(m => m.version_group_details.some(x => x.move_learn_method.name === 'egg')).map(m => m.move.name);
+    return { n: d.name, t: d.types.map(x => x.type.name), st: d.stats.map(x => x.base_stat), b: d.base_experience || 60, lm, em };
   });
   const species = id => cached('sp:' + id, 'pokemon-species/' + id, d => ({
     cr: d.capture_rate, ch: idOf(d.evolution_chain.url), eg: d.egg_groups.map(g => g.name), ne: d.egg_groups.some(g => g.name === 'no-eggs'),
@@ -198,7 +199,8 @@ export function makeGame(D) {
   async function prep(m) { const d = await D.mon(m.species); S[m.species] = d; for (const n of m.mv) await D.move(n); m.max = stats(m)[0]; if (m.hp == null || m.hp > m.max) m.hp = m.max; return m; }
   function stats(m) {
     const b = (S[m.species] || { st: [50, 50, 50, 50, 50, 50] }).st, [u, d] = natMod(m.nat);
-    return b.map((v, i) => { const x = Math.floor((2 * v + m.iv[i]) * m.lv / 100); if (!i) return x + m.lv + 10; return Math.floor((x + 5) * (i === u ? 1.1 : i === d ? .9 : 1)); });
+    const k = m.bst || 1;
+    return b.map((v, i) => { const x = Math.floor((2 * v + m.iv[i]) * m.lv / 100); if (!i) return Math.floor((x + m.lv + 10) * k); return Math.floor((x + 5) * (i === u ? 1.1 : i === d ? .9 : 1) * k); });
   }
   const ivp = m => Math.round(m.iv.reduce((a, b) => a + b, 0) / 186 * 100);
   const pdp = m => { const s = stats(m); return Math.round(s[0] * .6 + Math.max(s[1], s[3]) * 1.3 + (s[2] + s[4]) * .55 + s[5] * .8); };
@@ -222,12 +224,13 @@ export function makeGame(D) {
     return { dmg, mv: best, miss: false, e, crit };
   }
   const effTxt = r => r.miss ? ' Errou!' : (r.crit ? ' Crítico!' : '') + (r.e > 1 ? ' Super efetivo!' : r.e === 0 ? ' Não afetou…' : r.e < 1 ? ' Pouco efetivo…' : '');
-  const snap = x => x ? { s: x.species, sh: !!x.sh, hp: Math.max(0, x.hp), max: x.max, lv: x.lv, n: name(x) } : null;
+  const snap = x => x ? { s: x.species, sh: !!x.sh, hp: Math.max(0, x.hp), max: x.max, lv: x.lv, n: x.nk || name(x) } : null;
+  const fx = (r, side) => r && !r.miss && mvCache[r.mv] ? { t: mvCache[r.mv].t, on: side } : null;
   // batalha completa entre dois times (cópias), devolve quadros para replay
   function sim(A, B, carry = false) {
     const cl = (t, k) => t.map(m => { const x = { ...m, iv: m.iv, mv: m.mv }; x.max = stats(x)[0]; if (!k || x.hp == null) x.hp = x.max; return x; });
     const a = cl(A, carry), b = cl(B, false); let i = 0, j = 0; const log = [];
-    const fr = t => log.push({ t, a: snap(a[i]), b: snap(b[j]) });
+    const fr = (t, f) => log.push({ t, a: snap(a[i]), b: snap(b[j]), fx: f || null });
     while (i < a.length && a[i].hp <= 0) i++;
     if (i >= a.length) return { win: 2, log: [{ t: 'Seu time está sem energia.', a: null, b: snap(b[0]) }], a };
     fr(`${name(a[i])} vs ${name(b[0])}!`);
@@ -235,7 +238,7 @@ export function makeGame(D) {
       const x = a[i], y = b[j], vx = stats(x)[5], vy = stats(y)[5];
       const order = vx > vy || (vx === vy && Math.random() < .5) ? [[x, y, 'b'], [y, x, 'a']] : [[y, x, 'a'], [x, y, 'b']];
       for (const [att, def, side] of order) {
-        const r = attack(att, def); def.hp = Math.max(0, def.hp - r.dmg); fr(`${name(att)} usou ${cap(r.mv)}.${effTxt(r)}`);
+        const r = attack(att, def); def.hp = Math.max(0, def.hp - r.dmg); fr(`${name(att)} usou ${cap(r.mv)}.${effTxt(r)}`, fx(r, side));
         if (def.hp <= 0) { const nm = name(def); if (side === 'a') { i++; while (i < a.length && a[i].hp <= 0) i++; } else j++; const nx = side === 'a' ? a[i] : b[j]; fr(`${nm} desmaiou!${nx ? ' Entra ' + name(nx) + '.' : ''}`); break; }
       }
     }
@@ -272,7 +275,7 @@ export function makeGame(D) {
   const team = G => G.mons.filter(m => m.loc === 'team').sort((a, b) => a.pos - b.pos);
   const ballCount = p => BALLS.reduce((a, b) => a + (p.balls[b.k] || 0), 0);
   function chooseBall(p, best) { const have = BALLS.filter(b => p.balls[b.k] > 0); if (!have.length) return null; if (best) return have[have.length - 1]; return have.find(b => b.k === p.ball) || have[0]; }
-  function event(G, txt, k = 'info', feed) { G.p.log.unshift({ at: G.now, txt, k }); G.p.log = G.p.log.slice(0, 40); G.events.push({ txt, k }); if (feed) G.feed.push({ kind: k, text: txt, species: feed.species, shiny: !!feed.sh }); }
+  function event(G, txt, k = 'info', feed, ex) { G.p.log.unshift({ at: G.now, txt, k, ...(ex || {}) }); G.p.log = G.p.log.slice(0, 40); G.events.push({ txt, k }); if (feed) G.feed.push({ kind: k, text: txt, species: feed.species, shiny: !!feed.sh }); }
   function addMon(G, m) {
     m.ot = m.ot || G.uid; m.otn = m.otn || G.p.name; m.rg = m.rg || (G.p.zone === 'safari' ? 'kanto' : regionOf(G.p));
     const t = team(G); if (t.length < 6) { m.loc = 'team'; m.pos = t.length ? Math.max(...t.map(x => x.pos)) + 1 : 0; } else m.loc = 'box';
@@ -292,11 +295,13 @@ export function makeGame(D) {
       let w = 0; m.mv.forEach((x, k) => { if ((mvCache[x] || { p: 0 }).p < (mvCache[m.mv[w]] || { p: 0 }).p) w = k; });
       if (d.p > (mvCache[m.mv[w]] || { p: 0 }).p) m.mv[w] = n; }
   }
+  const pkOn = m => m.pk && m.pk > Date.now();
   async function gainXp(G, m, x) {
+    if (pkOn(m)) x *= 2;
     m.xp += x; const from = m.lv; while (m.xp >= need(m.lv + 1) && m.lv < 100) m.lv++;
     if (m.lv === from) return; await learn(G, m, from);
     const ev = (await D.evos(m.species, maxDex(G.p))).find(e => e.lvl && m.lv >= e.lvl);
-    if (ev) { const old = name(m); await D.species(ev.to); m.species = ev.to; await prep(m); G.p.caught[m.species] = 1; G.p.seen[m.species] = 1; event(G, `${old} evoluiu para ${name(m)}!`, 'evo'); }
+    if (ev) { const old = name(m), s1 = m.species; await D.species(ev.to); m.species = ev.to; await prep(m); G.p.caught[m.species] = 1; G.p.seen[m.species] = 1; event(G, `${m.nk || old} evoluiu para ${name(m)}!`, 'evo', null, { s1, s2: m.species, sh: !!m.sh }); }
     const mx = stats(m)[0]; m.hp = Math.min(mx, m.hp + (mx - m.max)); m.max = mx;
   }
   async function tryCatch(G, w, isLeg) {
@@ -307,10 +312,10 @@ export function makeGame(D) {
       const m = { ...w }; m.hp = m.max; addMon(G, m); p.stats.caught++;
       const nice = m.sh || isLeg || ivp(m) === 100;
       event(G, `${p.name} pegou ${m.sh ? 'um ' + name(m) + ' SHINY ✨' : isLeg ? name(m) + ', o lendário!' : name(m)} (IV ${ivp(m)}%)`, m.sh ? 'shiny' : 'catch', nice ? m : null);
-      return { res: 'caught', ball: b.n, m };
+      return { res: 'caught', ball: b.n, k: b.k, m };
     }
-    if (!isLeg && !w.sh && Math.random() < FLEE) return { res: 'fled', ball: b.n };
-    return { res: 'miss', ball: b.n };
+    if (!isLeg && !w.sh && Math.random() < FLEE) return { res: 'fled', ball: b.n, k: b.k };
+    return { res: 'miss', ball: b.n, k: b.k };
   }
   async function encounter(G, t, record) {
     const p = G.p;
@@ -322,7 +327,7 @@ export function makeGame(D) {
     const reg = CITIES[r.ci].reg, tm = team(G).filter(m => obeys(p, m, reg)); await loadMoves(tm);
     let want = wantCatch(p, w, false); const fr = record ? [] : null;
     if (!tm.length) { if (fr) p.scene = { at: t, route: p.route, night, frames: [{ t: `Nenhum Pokémon do seu time obedece aqui (teto Nv ${capFor(p, reg)}). Capture Pokémon desta região!`, w: snap(w), p: null }] }; return; }
-    const F = (txt, L) => fr && fr.push({ t: txt, w: snap(w), p: snap(L) });
+    const F = (txt, L, f, ex) => fr && fr.push({ t: txt, w: snap(w), p: snap(L), fx: f || null, ...(ex || {}) });
     F(w.sh ? `✨ Um ${name(w)} SHINY apareceu! ✨` : `Um ${name(w)} selvagem (Nv ${w.lv}) apareceu!`, tm.find(m => m.hp > 0));
     if (w.sh) G.sum.shinySeen++;
     for (let turn = 0; turn < 80; turn++) {
@@ -331,20 +336,22 @@ export function makeGame(D) {
       if (want && w.hp <= w.max * CATCH_HP) {
         const c = await tryCatch(G, w, false);
         if (c.res === 'noball') { want = false; F('Sem Pokébolas! Compre mais na loja.', L); continue; }
-        if (c.res === 'caught') { if (p.hunt === w.species) p.chain = (p.chain || 0) + 1; F(`${c.ball}… Pegou ${name(w)}! (IV ${ivp(w)}%, ${NAT[w.nat]})${p.hunt === w.species ? ' · Corrente ×' + p.chain : ''}`, L); G.sum.caught.push({ s: w.species, sh: w.sh, iv: ivp(w) }); break; }
-        if (c.res === 'fled') { let x = ''; if (p.hunt === w.species && p.chain) { x = ` A corrente de ${p.chain} quebrou!`; event(G, `A corrente de ${name(w)} quebrou em ${p.chain}.`, 'lose'); p.chain = 0; } F(`${c.ball}… ${name(w)} escapou e fugiu!${x}`, L); break; }
-        F(`${c.ball}… ${name(w)} escapou!`, L);
+        if (c.res === 'caught') { if (p.hunt === w.species) p.chain = (p.chain || 0) + 1; F(`${c.ball}… Pegou ${name(w)}! (IV ${ivp(w)}%, ${NAT[w.nat]})${p.hunt === w.species ? ' · Corrente ×' + p.chain : ''}`, L, null, { ball: { k: c.k, ok: 1, sh: !!w.sh } }); G.sum.caught.push({ s: w.species, sh: w.sh, iv: ivp(w) }); break; }
+        if (c.res === 'fled') { fr && fr.push({ t: `${c.ball}…`, w: snap(w), p: snap(L), ball: { k: c.k, ok: 0 } }); let x = ''; if (p.hunt === w.species && p.chain) { x = ` A corrente de ${p.chain} quebrou!`; event(G, `A corrente de ${name(w)} quebrou em ${p.chain}.`, 'lose'); p.chain = 0; } F(`${c.ball}… ${name(w)} escapou e fugiu!${x}`, L); break; }
+        F(`${c.ball}… ${name(w)} escapou!`, L, null, { ball: { k: c.k, ok: 0 } });
       }
-      const h = attack(L, w); w.hp = Math.max(want ? 1 : 0, w.hp - h.dmg); F(`${name(L)} usou ${cap(h.mv)}.${effTxt(h)}`, L);
+      const h = attack(L, w); w.hp = Math.max(want ? 1 : 0, w.hp - h.dmg); F(`${L.nk || name(L)} usou ${cap(h.mv)}.${effTxt(h)}`, L, fx(h, 'w'));
       if (w.hp <= 0) {
         const x = Math.floor(S[w.species].b * w.lv / 7), c = 5 + w.lv * 2, frag = Math.random() < FRAG_DROP;
         p.coins += c; p.stats.wins++; G.sum.wins++; G.sum.coins += c; G.sum.xp += x; if (frag) { p.frag++; G.sum.frag++; }
         F(`${name(L)} venceu ${name(w)}! +${c}₽ +${x} XP${frag ? ' · Fragmento Lendário!' : ''}`, L);
         await gainXp(G, L, x); for (const m of tm) if (m !== L) await gainXp(G, m, Math.floor(x * .3));
+        if (!L.pk && Math.random() < 1 / 3000) { L.pk = t + 3 * 864e5; event(G, `${p.name}: ${L.nk || name(L)} pegou Pokérus! XP em dobro por 3 dias.`, 'shiny', L); }
+        const inf = tm.filter(m => m.pk && m.pk > t); if (inf.length) for (const m of tm) if (!m.pk && Math.random() < 1 / 3) { m.pk = t + 3 * 864e5; event(G, `${m.nk || name(m)} pegou Pokérus de um colega de time!`, 'info'); }
         break;
       }
       const rr = attack(w, L); L.hp = Math.max(0, L.hp - rr.dmg);
-      F(L.hp <= 0 ? `${name(w)} usou ${cap(rr.mv)}. ${name(L)} desmaiou!` : `${name(w)} usou ${cap(rr.mv)}.${effTxt(rr)}`, L);
+      F(L.hp <= 0 ? `${name(w)} usou ${cap(rr.mv)}. ${L.nk || name(L)} desmaiou!` : `${name(w)} usou ${cap(rr.mv)}.${effTxt(rr)}`, L, fx(rr, 'p'));
     }
     for (const m of tm) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + Math.ceil(m.max * .08));
     if (fr) p.scene = { at: t, route: p.route, night: isNight(t), frames: fr };
@@ -385,8 +392,9 @@ export function makeGame(D) {
     let sp = ch.fam.find(i => i <= maxDex(G.p)) || mom.species; if (sp === 29 || sp === 32) sp = Math.random() < .5 ? 29 : 32;
     const iv = Array.from({ length: 6 }, () => rnd(0, 31)), k = G.p.items.knot ? 5 : 3, src = [a, b];
     [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5).slice(0, k).forEach(j => { iv[j] = src[rnd(0, 1)].iv[j]; });
-    const masuda = a.ot !== b.ot;
-    return { id: uuid(), sp, iv, nat: G.p.items.ever ? a.nat : rnd(0, 24), rolls: rolls(G.p) + (masuda ? 5 : 0), masuda, ready: at + HATCH_MS, par: [name(a), name(b)] };
+    const masuda = a.ot !== b.ot, dad = mom === a ? b : a, bd = await D.mon(sp);
+    const em = (dad.species === 132 ? [] : dad.mv).filter(n => (bd.em || []).includes(n)).slice(0, 2);
+    return { id: uuid(), sp, iv, nat: G.p.items.ever ? a.nat : rnd(0, 24), rolls: rolls(G.p) + (masuda ? 5 : 0), masuda, ready: at + HATCH_MS, par: [name(a), name(b)], em };
   }
   async function dayCare(G, now) {
     const p = G.p, dc = G.mons.filter(m => m.loc === 'dc').sort((a, b) => a.pos - b.pos);
@@ -399,6 +407,7 @@ export function makeGame(D) {
     p.eggs = p.eggs.filter(e => e.ready > now);
     for (const e of done) {
       const m = await newMon(e.sp, 1, { iv: e.iv, nat: e.nat, rolls: e.rolls, ot: G.uid, otn: p.name });
+      if (e.em && e.em.length) { m.mv = [...e.em, ...m.mv.filter(x => !e.em.includes(x))].slice(0, 4); m.egm = e.em; }
       addMon(G, m); p.stats.hatched++; G.sum.hatched.push({ s: m.species, sh: m.sh, iv: ivp(m) });
       event(G, `O ovo chocou: ${m.sh ? name(m) + ' SHINY ✨' : name(m)} com IV ${ivp(m)}%`, m.sh ? 'shiny' : 'egg', m.sh || ivp(m) === 100 ? m : null);
     }
@@ -520,11 +529,19 @@ export function makeGame(D) {
     return { title: 'Raid: ' + name(w), win: beat ? 1 : 2, log, beat, caught: !!caught };
   }
 
+  async function towerFight(G, floor) {
+    await prepAll(G); const p = G.p, max = maxDex(p), lv = Math.min(100, 20 + floor * 2), iv = Math.min(31, 10 + Math.floor(floor / 2)), n = floor >= 50 ? 6 : floor >= 20 ? 5 : floor >= 10 ? 4 : 3;
+    const opp = []; for (let k = 0; k < n; k++) { const sp = rnd(1, max); if ([132, 151, 251].includes(sp)) { k--; continue; } const om = await tMon(sp, lv, iv); if (floor > 40) { om.bst = 1 + (floor - 40) * .02; om.max = om.hp = stats(om)[0]; } opp.push(om); }
+    await loadMoves(opp); const me = team(G).map(m => ({ ...m, hp: m.max }));
+    if (!me.length) throw new Error('Seu time está vazio.');
+    const res = sim(me, opp); return { title: `Torre de Batalha · andar ${floor}`, win: res.win, log: res.log };
+  }
+
   /* ---- visão pro cliente ---- */
   function view(m) {
     const st = stats(m);
     return { id: m.id, s: m.species, n: name(m), t: types(m), lv: m.lv, xp: m.xp, nx: need(m.lv + 1), px: need(m.lv), iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn,
-      mv: m.mv.map(n => ({ n: cap(n), ...(mvCache[n] || { p: 40, t: 'normal' }) })), hp: m.hp, max: st[0], st, pdp: pdp(m), ivp: ivp(m), loc: m.loc, pos: m.pos, rg: m.rg || 'kanto' };
+      mv: m.mv.map(n => ({ n: cap(n), ...(mvCache[n] || { p: 40, t: 'normal' }) })), hp: m.hp, max: st[0], st, pdp: pdp(m), ivp: ivp(m), loc: m.loc, pos: m.pos, rg: m.rg || 'kanto', nk: m.nk || '', fav: !!m.fav, lk: !!m.lk, pk: m.pk || 0, egm: m.egm || [] };
   }
   async function viewAsync(m) { await prep(m); await loadMoves([m]); return view(m); }
   function journey(p) {
@@ -532,5 +549,5 @@ export function makeGame(D) {
       gym: { tr: c.gym.tr.map(t => t.n), leader: c.gym.leader.n },
       routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, nt: r.nt || [], tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
   }
-  return { regionOf, capFor, obeys, newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
+  return { towerFight, regionOf, capFor, obeys, newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
 }

@@ -27,7 +27,7 @@ const store = {
 const D = E.makeDex(store);
 
 /* ---------- carregar / salvar jogador ---------- */
-const toRow = (G: any, m: any) => ({ id: m.id, species: m.species, data: { lv: m.lv, xp: m.xp, iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn, mv: m.mv, hp: m.hp, rg: m.rg || 'kanto' }, loc: m.loc, pos: m.pos, pdp: G.game.pdp(m), ivp: G.game.ivp(m), shiny: !!m.sh });
+const toRow = (G: any, m: any) => ({ id: m.id, species: m.species, data: { lv: m.lv, xp: m.xp, iv: m.iv, nat: m.nat, g: m.g, sh: !!m.sh, ot: m.ot, otn: m.otn, mv: m.mv, hp: m.hp, rg: m.rg || 'kanto', nk: m.nk || undefined, fav: m.fav || undefined, lk: m.lk || undefined, pk: m.pk || undefined, egm: m.egm || undefined }, loc: m.loc, pos: m.pos, pdp: G.game.pdp(m), ivp: G.game.ivp(m), shiny: !!m.sh });
 const fromRow = (r: any) => ({ id: r.id, species: r.species, ...r.data, loc: r.loc, pos: r.pos });
 
 async function load(uid: string) {
@@ -64,7 +64,7 @@ async function state(G: any, extra: any = {}) {
   const p = G.p;
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
-      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
+      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid, tower: p.tower || { floor: 0, best: 0 } },
     mons: G.mons.map((m: any) => ({ ...g.view(m), obey: g.obeys(p, m, g.regionOf(p)) })), region: g.regionOf(p), cap: g.capFor(p, g.regionOf(p)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, R.reg || 'kanto') >= R.b })), ...extra };
 }
 
@@ -72,6 +72,7 @@ async function state(G: any, extra: any = {}) {
 const B = (G: any, n: number, what: string) => { if (G.game.badges(G.p) < n) fail(`${what} abre com ${n} insígnia${n > 1 ? 's' : ''}.`); };
 const mine = (G: any, id: string) => G.mons.find((m: any) => m.id === id && ['team', 'box', 'dc'].includes(m.loc)) || fail('Pokémon não encontrado.');
 const teamOf = (G: any) => G.game.team(G);
+const notLocked = (m: any) => { if (m.lk) fail(`${m.nk || 'Esse Pokémon'} está com cadeado. Tire o cadeado antes.`); };
 function reorder(G: any) { teamOf(G).forEach((m: any, i: number) => m.pos = i); }
 
 async function handle(uid: string, body: any) {
@@ -113,7 +114,7 @@ async function handle(uid: string, body: any) {
     case 'lead': { const m = mine(G, body.id); if (m.loc !== 'team') fail('Não está no time.'); m.pos = -1; reorder(G); break; }
     case 'toTeam': { const m = mine(G, body.id); if (m.loc !== 'box') fail('Não está na caixa.'); if (teamOf(G).length >= 6) fail('Time cheio (6).'); m.loc = 'team'; m.pos = 99; reorder(G); break; }
     case 'toBox': { const m = mine(G, body.id); if (m.loc !== 'team') fail('Não está no time.'); if (teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); m.loc = 'box'; reorder(G); break; }
-    case 'release': { const m = mine(G, body.id); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
+    case 'release': { const m = mine(G, body.id); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
       const c = 10 + m.lv * 2; G.mons = G.mons.filter((x: any) => x.id !== m.id); p.coins += c; reorder(G); g.event(G, `${g.name(m)} foi solto (+${c}₽)`, 'info'); break; }
     case 'stone': {
       const m = mine(G, body.id); if (!(p.items.stone > 0)) fail('Você não tem Pedra da Evolução.');
@@ -169,7 +170,7 @@ async function handle(uid: string, body: any) {
     }
     case 'safariLeave': { p.zone = null; p.safari = 0; p.scene = null; break; }
     case 'wonder': {
-      B(G, 2, 'A troca surpresa'); const m = mine(G, body.id); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
+      B(G, 2, 'A troca surpresa'); const m = mine(G, body.id); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
       const { data: pend } = await db.from('wonder').select('id').eq('owner', uid).eq('status', 'open'); if (pend && pend.length >= 3) fail('Você já tem 3 Pokémon esperando na troca surpresa.');
       const snap = g.view(m); m.loc = 'trade'; reorder(G); await save(G); G.saved = true;
       const { data: got, error } = await db.rpc('wonder_trade', { p_uid: uid, p_pid: m.id, p_name: p.name, p_snap: snap }); if (error) fail(error.message);
@@ -182,9 +183,28 @@ async function handle(uid: string, body: any) {
       const m = await g.newMon(st, 15, { ot: uid, otn: p.name }); m.rg = 'johto'; g.addMon(G, m); p.elm = st; p.caught[st] = 1;
       g.event(G, `O Professor Elm te deu ${g.name(m)}${m.sh ? ' SHINY ✨' : ''}!`, m.sh ? 'shiny' : 'catch', m.sh ? m : null); break;
     }
+    case 'nick': { const m = mine(G, body.id); const nk = String(body.name || '').trim().replace(/[<>]/g, '').slice(0, 12); m.nk = nk || undefined; break; }
+    case 'fav': { const m = mine(G, body.id); m.fav = !m.fav || undefined; break; }
+    case 'lock': { const m = mine(G, body.id); m.lk = !m.lk || undefined; break; }
+    case 'releaseMany': {
+      const ids: string[] = (body.ids || []).slice(0, 300); let n = 0, c = 0;
+      for (const id of ids) { const m = G.mons.find((x: any) => x.id === id && x.loc === 'box'); if (!m || m.lk || m.fav || (G.prof.defense || []).includes(m.id)) continue; G.mons = G.mons.filter((x: any) => x.id !== id); c += 10 + m.lv * 2; n++; }
+      if (!n) fail('Nenhum Pokémon pôde ser solto (favoritos, com cadeado e do time de PvP ficam).'); p.coins += c; g.event(G, `Soltou ${n} Pokémon da caixa (+${c}₽)`, 'info'); extra.released = n; break;
+    }
+    case 'tower': {
+      B(G, 1, 'A Torre de Batalha'); const T = p.tower = p.tower || { floor: 0, best: 0, at: 0 };
+      if (Date.now() - (T.at || 0) < 15000) fail('Seu time está descansando. Espere uns segundos.');
+      const floor = T.floor + 1, res = await g.towerFight(G, floor); T.at = Date.now();
+      if (res.win === 1) { T.floor = floor; const c = 40 * floor; p.coins += c; let bonus = '';
+        if (floor % 10 === 0) { p.frag++; bonus = ' +1 Fragmento'; } if (floor % 25 === 0) { p.items.ticket = (p.items.ticket || 0) + 1; bonus += ' +1 Ticket de Raid'; }
+        if (floor > T.best) { T.best = floor; await db.from('profiles').update({ tower: floor }).eq('id', uid); if (floor % 10 === 0) G.feed.push({ kind: 'tower', text: `${p.name} chegou ao andar ${floor} da Torre de Batalha!`, species: null, shiny: false }); }
+        g.event(G, `Torre: andar ${floor} vencido! +${c}₽${bonus}`, 'win');
+      } else { g.event(G, `Torre: derrota no andar ${floor}. A sequência recomeçou (recorde: ${T.best}).`, 'lose'); T.floor = 0; }
+      extra.battle = { ...res, title: res.title + (res.win === 1 ? '' : ' · fim da sequência') }; break;
+    }
     case 'fragTicket': { if (p.frag < E.FRAG_PER_TICKET) fail(`Precisa de ${E.FRAG_PER_TICKET} fragmentos.`); p.frag -= E.FRAG_PER_TICKET; p.items.ticket = (p.items.ticket || 0) + 1; g.event(G, `Trocou ${E.FRAG_PER_TICKET} fragmentos por 1 Ticket de Raid`, 'shop'); break; }
     case 'list': {
-      B(G, 2, 'O mercado'); const m = mine(G, body.id), price = Math.round(+body.price);
+      B(G, 2, 'O mercado'); const m = mine(G, body.id), price = Math.round(+body.price); notLocked(m);
       if (!(price >= 10 && price <= 10_000_000)) fail('Preço entre 10 e 10.000.000₽.');
       if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
       const snap = g.view(m); m.loc = 'market'; reorder(G); await save(G); G.saved = true;
@@ -203,7 +223,7 @@ async function handle(uid: string, body: any) {
       break;
     }
     case 'tradeOffer': {
-      B(G, 2, 'As trocas'); const m = mine(G, body.id); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
+      B(G, 2, 'As trocas'); const m = mine(G, body.id); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
       const { data: to } = await db.from('profiles').select('id,name').eq('id', body.to).maybeSingle(); if (!to || to.id === uid) fail('Treinador inválido.');
       let want = null; if (body.want) { const { data: w } = await db.from('pokemon').select('*').eq('id', body.want).eq('owner', to.id).in('loc', ['team', 'box']).maybeSingle(); if (!w) fail('Esse Pokémon do amigo não está disponível.'); const wm = fromRow(w); want = await g.viewAsync(wm); }
       const snap = g.view(m); m.loc = 'trade'; reorder(G); await save(G); G.saved = true;
@@ -214,7 +234,7 @@ async function handle(uid: string, body: any) {
     }
     case 'tradeAnswer': {
       const id = Number(body.trade), ok = !!body.accept, give = body.give ? String(body.give) : null;
-      if (ok && give) { const m = mine(G, give); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.'); }
+      if (ok && give) { const m = mine(G, give); notLocked(m); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.'); }
       await save(G); G.saved = true;
       const { error } = await db.rpc('answer_trade', { p_uid: uid, p_tid: id, p_accept: ok, p_give: give }); if (error) fail(error.message);
       break;
@@ -226,7 +246,7 @@ async function handle(uid: string, body: any) {
       if (last && last[0] && Date.now() - new Date(last[0].at).getTime() < 1500) fail('Calma, uma mensagem por vez.');
       await db.from('chat').insert({ user_id: uid, name: p.name, text }); break;
     }
-    case 'dex': { const out: any = {}; for (let i = 1; i <= 251; i++) { const d: any = MEM.get('mon:' + i); if (d) out[i] = { n: E.cap(d.n), t: d.t }; } extra.dex = out; break; }
+    case 'dex': { const out: any = {}; for (let i = 1; i <= 251; i++) { const d: any = MEM.get('m2:' + i) || MEM.get('mon:' + i); if (d) out[i] = { n: E.cap(d.n), t: d.t }; } extra.dex = out; break; }
     default: fail('Ação desconhecida.');
   }
   if (!G.saved) await save(G);
