@@ -537,6 +537,106 @@ export function makeGame(D) {
     const res = sim(me, opp); return { title: `Torre de Batalha · andar ${floor}`, win: res.win, log: res.log };
   }
 
+  /* ---- batalha por etapas (líderes, rivais, desafiantes): o jogador escolhe quem entra ---- */
+  const SAY = {
+    'Líder Brock': ['Minha defesa é dura como pedra. Vamos ver se você racha!', 'Você quebrou minha muralha. Leve a Insígnia Pedra.'],
+    'Líder Misty': ['Meus Pokémon de água vão te dar um caldo!', 'Tá bom, tá bom… você venceu. Leve a Insígnia Cascata.'],
+    'Líder Lt. Surge': ['Aqui é choque de verdade, recruta! Preparado?', 'Uau, que energia! A Insígnia Trovão é sua.'],
+    'Líder Erika': ['Que dia lindo pra uma batalha entre flores…', 'Você tem talento. Aceite a Insígnia Arco-Íris.'],
+    'Líder Koga': ['Veneno e paciência: a arte do ninja!', 'Hmph. Você enxergou através das sombras. Tome a Insígnia Alma.'],
+    'Líder Sabrina': ['Eu já vi o fim desta luta… mas quero ver de novo.', 'Isso eu não previ. A Insígnia Pântano é sua.'],
+    'Líder Blaine': ['Hah! Espero que tenha trazido Água Fresca!', 'Que derrota quente! Leve a Insígnia Vulcão.'],
+    'Líder Giovanni': ['Você chegou longe. Agora conheça o verdadeiro poder.', 'Impressionante. A Insígnia Terra é sua, e eu me retiro.'],
+    'Campeão Rival': ['Eu esperei por isso desde o começo da jornada!', 'Não acredito… você é o novo campeão.'],
+    'Líder Falkner': ['Meus Pokémon voadores vão te tirar do chão!', 'Você cortou minhas asas. Insígnia Zéfiro, merecida.'],
+    'Líder Bugsy': ['Estudei tudo sobre insetos. Vou te mostrar!', 'Aprendi algo hoje. Leve a Insígnia Colmeia.'],
+    'Líder Whitney': ['Eu sou fofa, mas não pega leve não, hein!', 'Buáá… tá bom, toma a Insígnia Planície.'],
+    'Líder Morty': ['Os espíritos me contaram que você viria.', 'Você enxerga o invisível. Leve a Insígnia Névoa.'],
+    'Líder Chuck': ['TREINO TODO DIA DEBAIXO DA CACHOEIRA! VEM!', 'Força de verdade! A Insígnia Tempestade é sua!'],
+    'Líder Jasmine': ['Meu aço é firme… mesmo eu sendo tímida.', 'Você foi muito bem. Insígnia Mineral pra você.'],
+    'Líder Pryce': ['O inverno ensina paciência. Vamos ver a sua.', 'Você derreteu o gelo. Leve a Insígnia Glacial.'],
+    'Líder Clair': ['Eu sou a mestra dos dragões. Ninguém passa!', '…Tá. Você venceu. A Insígnia Ascensão é sua.'],
+    'Campeão Lance': ['Como campeão, aceito seu desafio com honra.', 'Que batalha! Você é o novo campeão de Johto.'],
+    Rival: ['Ei! Vamos ver quem treinou mais!', 'Ah, que droga! Da próxima eu ganho!'],
+  };
+  const sayOf = (n, k) => SAY[n] ? SAY[n][k] : k ? ['Que batalha boa!', 'Você é forte mesmo!', 'Ah não, perdi!', 'Vou treinar mais!'][rnd(0, 3)] : ['Bora batalhar!', 'Ninguém passa sem lutar comigo!', 'Meu time está afiado!', 'Pode vir!'][rnd(0, 3)];
+  const KIND = n => /^Campeão/.test(n) ? 'champ' : /^Líder/.test(n) ? 'leader' : /Elite 4|^Elite/.test(n) ? 'elite' : n === 'Rival' ? 'rival' : 'tr';
+  const ACE = 1.1;
+  async function battlePreview(G, kind, ref) {
+    const p = G.p; let list = [];
+    if (kind === 'gym') { const c = CITIES[ref]; if (!c || !gymOpen(p, ref)) throw new Error('Ginásio fechado.'); const n = beat(p, 'g' + ref), plus = n * 10;
+      const lead = c.league && /Rival/.test(c.gym.leader.n) ? { ...c.gym.leader, t: [...c.gym.leader.t, [(CNT[p.starter] || 4) + 2, 65]] } : c.gym.leader;
+      list = [...c.gym.tr.map(t => ({ ...t, base: 15 })), { ...lead, base: 20, boss: 1 }].map(t => ({ n: t.n, iv: t.iv, base: t.base, boss: t.boss, t: t.t.map(([id, lv]) => [id, Math.min(100, lv + plus)]), plus }));
+    } else { if (!ROUTES[ref] || !unlocked(p, ref)) throw new Error('Rota bloqueada.'); if (!commonsDone(p, ref)) throw new Error('Pegue todos os comuns da rota primeiro.'); const tr = trainerDef(p, ref); list = [{ n: tr.n, iv: tr.iv, base: 10, boss: ROUTES[ref].tr.rival ? 1 : 0, t: tr.t, plus: 0 }]; }
+    const out = []; for (const t of list) { const ms = []; for (const [id, lv] of t.t) { const d = await D.mon(id); S[id] = d; ms.push({ s: id, lv, t: d.t, n: cap(d.n), wk: Object.keys(CH).filter(x => eff(x, d.t) > 1) }); } out.push({ n: t.n, kind: KIND(t.n), say: sayOf(t.n, 0), mons: ms, boss: !!t.boss, iv: t.iv, base: t.base, plus: t.plus }); }
+    const c = kind === 'gym' ? CITIES[ref] : CITIES[ROUTES[ref].ci];
+    return { kind, ref, title: kind === 'gym' ? (c.league ? 'Liga ' + (c.reg === 'johto' ? 'de Johto' : 'Pokémon') : 'Ginásio de ' + c.n) + (beat(p, 'g' + ref) ? ' · revanche ' + beat(p, 'g' + ref) : '') : 'Você vs ' + out[0].n, reg: c.reg, heal: !!(kind === 'gym' && c.league), list: out };
+  }
+  async function battleStart(G, kind, ref, auto) {
+    await prepAll(G); const pv = await battlePreview(G, kind, ref), p = G.p;
+    const ours = team(G).filter(m => obeys(p, m, pv.reg)); if (!ours.length) throw new Error(`Nenhum Pokémon do seu time obedece nesta região (teto Nv ${capFor(p, pv.reg)}).`);
+    const list = []; for (const t of pv.list) { const tm = []; for (const x of t.mons) tm.push(await tMon(x.s, x.lv, (t.iv || t.base) + t.plus / 2)); if (t.boss) { const L = tm[tm.length - 1]; L.bst = ACE; L.ace = 1; L.max = L.hp = stats(L)[0]; } list.push({ n: t.n, kind: t.kind, team: tm }); }
+    p.bt = { kind, ref, title: pv.title, reg: pv.reg, heal: pv.heal, auto: !!auto, k: 0, j: 0, list, a: ours.map(m => ({ id: m.id, hp: m.max })), cur: ours[0].id, turns: 0, started: 0 };
+    return battleRun(G, null);
+  }
+  async function battleRun(G, pick) {
+    const p = G.p, B = p.bt; if (!B) throw new Error('Nenhuma batalha em andamento.');
+    await prepAll(G); for (const t of B.list) { for (const m of t.team) await prep(m); await loadMoves(t.team); }
+    const byId = id => G.mons.find(m => m.id === id), CL = {}, me = id => { if (CL[id]) return CL[id]; const r = B.a.find(x => x.id === id), m = byId(id); return r && m ? (CL[id] = { ...m, hp: r.hp }) : null; };
+    const setHp = (m) => { const r = B.a.find(x => x.id === m.id); if (r) r.hp = m.hp; };
+    const log = [], T = () => B.list[B.k], foe = () => T() && T().team[B.j];
+    const pa = () => B.a.map(r => { const m = byId(r.id); return m ? Math.max(0, r.hp) / m.max : 0; }), pb = () => T() ? T().team.map(m => Math.max(0, m.hp) / m.max) : [];
+    const fr = (t, o = {}) => { const x = B.cur && me(B.cur); log.push({ t, a: snap(x), b: snap(foe()), pa: pa(), pb: pb(), who: T() ? T().n : '', wk: T() ? T().kind : '', ...o }); };
+    const alive = () => B.a.filter(r => r.hp > 0 && byId(r.id)).map(r => me(r.id));
+    const score = (m, y) => { let v = 0; for (const n of m.mv) { const d = mvCache[n]; if (d && d.p) v = Math.max(v, eff(d.t, types(y)) * (types(m).includes(d.t) ? 1.5 : 1)); } let wk = 1; for (const t of types(y)) wk = Math.max(wk, eff(t, types(m))); return v / wk + m.hp / m.max * .3; };
+    if (!B.started) { B.started = 1; fr(T().say || sayOf(T().n, 0), { k: 'intro' }); const x = me(B.cur); fr(`${T().n} envia ${name(foe())}! Vai, ${name(x)}!`, { k: 'send' }); }
+    if (pick) { const x = me(pick); if (!x || x.hp <= 0) throw new Error('Esse Pokémon não pode lutar.'); B.cur = pick; fr(`Vai, ${name(x)}!`, { k: 'send' }); }
+    let res = null;
+    for (let guard = 0; guard < 500; guard++) {
+      if (!foe()) { const t = T(); fr(`Você venceu ${t.n}!`, { k: 'beat' }); fr(sayOf(t.n, 1), { k: 'say', who: t.n }); B.k++; B.j = 0;
+        if (B.heal) { B.a.forEach(r => { const m = byId(r.id); if (m) { r.hp = m.max; if (CL[r.id]) CL[r.id].hp = m.max; } }); }
+        if (B.k >= B.list.length) { res = 1; break; }
+        fr(T().n + ' quer batalhar!' + (B.heal ? ' Seu time foi curado.' : ' (sem cura entre as lutas)'), { k: 'intro' }); fr(sayOf(T().n, 0), { k: 'say' }); fr(`${T().n} envia ${name(foe())}!`, { k: 'send' }); continue; }
+      let x = B.cur && me(B.cur);
+      if (!x || x.hp <= 0) { const al = alive(); if (!al.length) { res = 2; break; }
+        if (al.length > 1 && !B.auto) { B.cur = null; const y = foe(); return { log, choose: al.map(m => ({ id: m.id, s: m.species, sh: !!m.sh, n: m.nk || name(m), lv: m.lv, hp: m.hp, max: m.max, t: types(m), adv: Math.round(score(m, y) * 10) / 10 })), foe: snap(y), foeT: types(y), title: B.title }; }
+        x = al.sort((a, b) => score(b, foe()) - score(a, foe()))[0]; B.cur = x.id; fr(`Vai, ${name(x)}!`, { k: 'send' }); }
+      const y = foe(); if (++B.turns > 400) { res = 2; fr('A batalha demorou demais e o juiz encerrou.', {}); break; }
+      if (y.ace && !y.aceSaid) { y.aceSaid = 1; fr(`${T().n}: "Este é o meu Ás! Não vou perder!" ${name(y)} está com tudo!`, { k: 'ace' }); }
+      const vx = stats(x)[5], vy = stats(y)[5], order = vx > vy || (vx === vy && Math.random() < .5) ? [[x, y, 'b'], [y, x, 'a']] : [[y, x, 'a'], [x, y, 'b']];
+      for (const [att, def, side] of order) {
+        const r = attack(att, def); def.hp = Math.max(0, def.hp - r.dmg); if (side === 'a') setHp(def);
+        fr(`${side === 'b' ? '' : 'Inimigo '}${name(att)} usou ${cap(r.mv)}!`, { k: 'hit', h: side, fx: fx(r, side), e: r.e, crit: !!r.crit, miss: !!r.miss, dmg: r.dmg });
+        const et = effTxt(r).trim(); if (et) fr(et, { k: 'eff', e: r.e, crit: !!r.crit, miss: !!r.miss });
+        if (def.hp <= 0) { fr(`${side === 'b' ? 'Inimigo ' : ''}${name(def)} desmaiou!`, { k: 'faint', h: side }); if (side === 'b') { B.j++; if (foe()) fr(`${T().n} envia ${name(foe())}!`, { k: 'send' }); } break; }
+      }
+    }
+    // fim
+    const kind = B.kind, ref = B.ref, title = B.title; delete p.bt;
+    let msg; if (kind === 'gym') msg = gymResult(G, ref, res === 1); else msg = routeResult(G, ref, res === 1);
+    if (res !== 1) fr(`Você perdeu para ${T() ? T().n : 'o adversário'}. Treine e volte!`, { k: 'lose' }); else fr(msg.txt, { k: 'win' });
+    return { log, done: 1, win: res === 1 ? 1 : 2, title, reward: msg };
+  }
+  function routeResult(G, gi, won) {
+    const p = G.p, tr = trainerDef(p, gi);
+    if (!won) { event(G, `${tr.n} venceu. Fortaleça seu time.`, 'lose'); return { txt: '' }; }
+    const first = !beat(p, 'r' + gi); p.beat['r' + gi] = beat(p, 'r' + gi) + 1;
+    if (first) { const c = 50 * Math.max(...tr.t.map(x => x[1])), nx = ROUTES[gi + 1] && unlocked(p, gi + 1) ? ROUTES[gi + 1].n + ' liberada!' : ''; p.coins += c; event(G, `Venceu ${tr.n}! +${c}₽${nx ? ' · ' + nx : ''}`, 'win'); return { txt: `Vitória! +${c}₽${nx ? ' · ' + nx : ''}`, coins: c }; }
+    event(G, `Venceu ${tr.n} de novo.`, 'win'); return { txt: 'Vitória!' };
+  }
+  function gymResult(G, ci, won) {
+    const p = G.p, c = CITIES[ci], g = c.gym, n = beat(p, 'g' + ci);
+    if (!won) { event(G, `O ginásio de ${c.n} venceu. Treine e volte!`, 'lose'); return { txt: '' }; }
+    p.beat['g' + ci] = n + 1; const rw = g.reward, coins = rw.coins * (n + 1); p.coins += coins; const got = [];
+    if (!n) { if (rw.great) { p.balls.great += rw.great; got.push(rw.great + ' Great Balls'); } if (rw.ultra) { p.balls.ultra += rw.ultra; got.push(rw.ultra + ' Ultra Balls'); } if (rw.stone) { p.items.stone = (p.items.stone || 0) + rw.stone; got.push(rw.stone + ' Pedra(s) da Evolução'); }
+      if (c.league) { p.beat['champ_' + c.reg] = 1; event(G, `${p.name} se tornou ${c.badge}! 🏆`, 'badge', { species: 0 }); }
+      else event(G, `${p.name} conquistou a ${c.badge}!`, 'badge', { species: 0 });
+      return { txt: c.league ? `Você é o novo Campeão! +${coins}₽` : `Você ganhou a ${c.badge}! +${coins}₽`, badge: c.league ? null : { ci, n: c.badge, reg: c.reg, i: CITIES.filter(x => x.reg === c.reg && !x.league).indexOf(c) }, champ: !!c.league, coins, got }; }
+    let it = ''; if (n === 1 && g.item && !p.items[g.item]) { p.items[g.item] = 1; it = ITEMS[g.item].n; }
+    event(G, `Revanche ${n} em ${c.n} vencida! +${coins}₽${it ? ' e ganhou ' + it : ''}`, 'win'); return { txt: `Revanche vencida! +${coins}₽${it ? ' · ganhou ' + it : ''}`, coins };
+  }
+  function battlePending(p) { const B = p.bt; return B ? { title: B.title, who: B.list[B.k] ? B.list[B.k].n : '' } : null; }
+
   /* ---- visão pro cliente ---- */
   function view(m) {
     const st = stats(m);
@@ -549,5 +649,5 @@ export function makeGame(D) {
       gym: { tr: c.gym.tr.map(t => t.n), leader: c.gym.leader.n },
       routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, nt: r.nt || [], tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
   }
-  return { towerFight, regionOf, capFor, obeys, newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
+  return { battlePreview, battleStart, battleRun, battlePending, towerFight, regionOf, capFor, obeys, newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
 }

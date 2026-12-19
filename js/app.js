@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { animImg, moveFx, weatherOf, ivHex, regionMap, sfx, setSound, soundPrefs, resumeAudio } from './fx.js';
+import { animImg, moveFx, weatherOf, ivHex, regionMap, sfx, setSound, soundPrefs, resumeAudio, badgeSvg } from './fx.js';
+import { initBattle, battlePrep, play as playBattle } from './battle.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
 
@@ -176,18 +177,7 @@ function playScene(sc) {
   step(); playT = setInterval(step, Math.max(450, Math.min(900, 7000 / fr.length)));
 }
 let replayT = null;
-function replay(b) {
-  let k = 0; const L = b.log || [];
-  const side = (x, lab, back) => x ? `<div>${animImg(x.s, x.sh, back)}<br><b>${shS(x.sh)}${esc(x.n)}</b><div class="muted">${esc(lab)} · Nv ${x.lv}</div><div class="bar"><i style="width:${Math.max(0, Math.round(x.hp / x.max * 100))}%"></i></div></div>` : '<div class="muted">—</div>';
-  const frame = () => { const f = L[Math.min(k, L.length - 1)] || { t: '' }, end = k >= L.length - 1;
-    modal(`<h2>${esc(b.title || 'Batalha')}</h2><div class="vs">${side(f.a, 'Você', true)}${side(f.b, 'Oponente')}</div><div class="msg">${esc(f.t)}</div>
-    ${end ? `<h2 style="text-align:center;margin-top:12px">${b.dmg != null ? 'Dano total: ' + fmt(b.dmg) : b.win === 1 ? 'Vitória! 🏆' : 'Derrota…'}${b.elo != null ? ` <span class="pill">${b.elo >= 0 ? '+' : ''}${b.elo} pts</span>` : ''}</h2>` : ''}
-    <div class="row">${end ? '' : '<button class="sec" id="skip">Pular</button>'}<button class="sec" data-close>Fechar</button></div>`);
-    const s = $('skip'); if (s) s.onclick = () => { k = L.length - 1; clearInterval(replayT); replayT = null; frame(); };
-    if (f.fx && !end) { const v = document.querySelector('.dlg .vs'); moveFx(v, f.fx.on === 'b' || f.fx.on === 'w' ? 'w' : 'p', f.fx.t); sfx('hit'); }
-    if (end) sfx(b.win === 1 ? 'win' : 'miss'); };
-  clearInterval(replayT); frame(); replayT = setInterval(() => { k++; frame(); if (k >= L.length - 1) { clearInterval(replayT); replayT = null; } }, 650);
-}
+function replay(b) { playBattle({ ...b, log: b.log || [] }, true); }
 let lastEvo = 0;
 function evoAnim(l) {
   modal(`<div class="evo"><h2>O quê? Está evoluindo!</h2><div class="evobox">${animImg(l.s1, l.sh, false, 'evo1')}${animImg(l.s2, l.sh, false, 'evo2')}</div><p id="evoT" class="muted">…</p><div class="row"><button data-close>Fechar</button></div></div>`);
@@ -278,6 +268,7 @@ T.jornada = () => {
   const curReg = (ST.journey.find(c => c.routes.some(r => r.gi === ST.me.route)) || ST.journey[0]).reg;
   let h = `<div class="seg"><button class="sec sm ${jView === 'lista' ? 'on' : ''}" data-jview="lista">Lista</button><button class="sec sm ${jView === 'mapa' ? 'on' : ''}" data-jview="mapa">Mapa</button></div>`;
   if (jView === 'mapa') { const regs = ['kanto', ...(ST.me.johtoOpen ? ['johto'] : [])]; return h + regs.map(rg => `<div class="card"><h3>${rg === 'johto' ? 'Johto' : 'Kanto'}</h3>${regionMap(ST.journey, rg, ST.me.route)}<p class="muted small">Dourado: concluída · vermelho: aberta · cinza: trancada. Toque numa cidade pra ver as rotas.</p></div>`).join(''); }
+  if (ST.me.bt) h += `<div class="card btpend"><b>⚔️ Batalha em andamento</b><p class="muted" style="margin:4px 0">${esc(ST.me.bt.title)}${ST.me.bt.who ? ' · contra ' + esc(ST.me.bt.who) : ''}. Ela esperou você escolher o próximo Pokémon.</p><div class="row"><button id="btResume">Continuar</button><button class="ghost sm" id="btQuit">Desistir</button></div></div>`;
   h += '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
   let lastReg = '';
   const regDone = reg => ST.journey.some(c => c.reg === reg && c.league && c.beat);
@@ -289,8 +280,8 @@ T.jornada = () => {
     if (!c.routes[0].open) return;
     if (regDone(c.reg) && !openReg.has(c.reg) && !c.routes.some(r => r.gi === ST.me.route)) return;
     if (c.beat && !openCity.has(ci)) { const all = c.routes.flatMap(r => [...r.c, ...r.r, ...(r.nt || [])]), uniq = [...new Set(all)], got = uniq.filter(i => ST.me.caught.includes(i)).length, here = c.routes.find(r => r.gi === ST.me.route);
-      h += `<button class="card city spread" data-city="${ci}" style="width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;min-height:0"><span><b>${esc(c.n)}</b> <span class="badge">${esc(c.badge)}</span>${here ? ` <span class="pill">📍 ${esc(here.n)}</span>` : ''}<br><span class="muted small">Concluída · ${got}/${uniq.length} espécies${got === uniq.length ? ' ✦' : ''}</span></span><span class="muted">▸</span></button>`; return; }
-    h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${esc(c.badge)}</span> <button class="sec sm" data-city="${ci}">Recolher</button>` : ''}</h3>`;
+      h += `<button class="card city spread" data-city="${ci}" style="width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;min-height:0"><span><b>${esc(c.n)}</b> <span class="badge">${c.league ? '' : badgeSvg(c.reg, ST.journey.filter(x => x.reg === c.reg && !x.league).indexOf(c), true, 'mini')}${esc(c.badge)}</span>${here ? ` <span class="pill">📍 ${esc(here.n)}</span>` : ''}<br><span class="muted small">Concluída · ${got}/${uniq.length} espécies${got === uniq.length ? ' ✦' : ''}</span></span><span class="muted">▸</span></button>`; return; }
+    h += `<div class="card city"><h3><span>${esc(c.n)}</span>${c.beat ? `<span class="badge">${c.league ? '' : badgeSvg(c.reg, ST.journey.filter(x => x.reg === c.reg && !x.league).indexOf(c), true, 'mini')}${esc(c.badge)}</span> <button class="sec sm" data-city="${ci}">Recolher</button>` : ''}</h3>`;
     for (const r of c.routes) {
       if (!r.open) { h += `<div class="rt muted">🔒 ${esc(r.n)}</div>`; break; }
       const cc = r.c.filter(i => ST.me.caught.includes(i)).length, rc = r.r.filter(i => ST.me.caught.includes(i)).length;
@@ -490,7 +481,7 @@ T.perfil = () => {
   const L0 = team()[0], champ = ST.journey.filter(c => c.league && c.beat).map(c => c.reg === 'johto' ? 'Campeão de Johto' : 'Campeão de Kanto');
   const BC = { kanto: ['#9a9a9a', '#3d8bfd', '#f2c014', '#4caf50', '#c03eaa', '#e0b24a', '#e3352f', '#2e9e6a'], johto: ['#8fb6d9', '#5a9e3a', '#c9c9c9', '#7a5aa8', '#a0522d', '#9aa0a6', '#7ec8e3', '#4a3a8a'] };
   return `<div class="tcard"><div class="tc-top"><span class="ball"></span> CARTÃO DE TREINADOR</div><div class="tc-body">${L0 ? animImg(L0.s, L0.sh, false, 'tc-mon') : ''}<div><h2>${esc(me.name)}</h2><p>ID ${esc(me.tid)}</p><p>${champ.length ? '🏆 ' + champ.join(' · ') : me.badges + ' insígnias'}</p><p>Pokédex ${me.kanto + (me.johto || 0)} · Shinies ${own.filter(m => m.sh).length} · Torre ${(me.tower || {}).best || 0}</p></div></div>
-  ${['kanto', 'johto'].map(rg => { const cs = ST.journey.filter(c => c.reg === rg && !c.league); return `<div class="bcase"><span class="bl">${rg === 'johto' ? 'Johto' : 'Kanto'}</span>${cs.map((c, i) => `<span class="bdg ${c.beat ? 'on' : ''}" title="${esc(c.badge)}" style="--bc:${BC[rg][i % 8]}"></span>`).join('')}</div>`; }).join('')}</div>
+  ${['kanto', 'johto'].map(rg => { const cs = ST.journey.filter(c => c.reg === rg && !c.league); return `<div class="bcase"><span class="bl">${rg === 'johto' ? 'Johto' : 'Kanto'}</span>${cs.map((c, i) => `<span class="bdgw" title="${esc(c.badge)}${c.beat ? '' : ' (ainda não conquistada)'}">${badgeSvg(rg, i, !!c.beat)}</span>`).join('')}</div>`; }).join('')}</div>
   <div class="card"><div class="list">
   ${[['Pokédex de Kanto', me.kanto + '/151'], ['Pokémon', own.length], ['Shinies', own.filter(m => m.sh).length], ['Vitórias nas rotas', fmt(me.stats.wins)], ['Capturas', fmt(me.stats.caught)], ['Ovos chocados', fmt(me.stats.hatched)], ['PvP', `${me.elo} pts · ${me.pvp[0]}V ${me.pvp[1]}D`], ['Lendários', own.filter(m => [144, 145, 146, 150, 151].includes(m.s)).length]].map(([a, b]) => `<div class="li"><div class="grow"><b>${a}</b></div><span>${b}</span></div>`).join('')}</div></div>
   <div class="card"><h3>Mais fortes</h3><div class="grid">${best.map(m => monCard(m)).join('')}</div></div>`;
@@ -603,8 +594,10 @@ async function onTabClick(e) {
     if (tSel && ids.includes(tSel)) { ids[ids.indexOf(tSel)] = id; tSel = id; const r = await setTeam(ids); if (r.ok) toast(`${m.nk || m.n} entrou no time.`); return; }
     if (ids.length < 6) { ids.push(id); const r = await setTeam(ids); if (r.ok) toast(`${m.nk || m.n} entrou no time.`); return; }
     return toast('Time cheio: toque primeiro em quem vai sair do time.'); }
-  if ((b = c('[data-fight]'))) return api('route_fight', { gi: +b.dataset.fight });
-  if ((b = c('[data-gym]'))) return api('gym', { ci: +b.dataset.gym });
+  if ((b = c('[data-fight]'))) return battlePrep('route', +b.dataset.fight);
+  if ((b = c('[data-gym]'))) return battlePrep('gym', +b.dataset.gym);
+  if (t.id === 'btResume') { const r = await api('battle', { op: 'resume' }); if (r.ok && r.bt) playBattle(r.bt, true); return; }
+  if (t.id === 'btQuit') return modal('<h2>Desistir da batalha?</h2><p>Conta como derrota.</p><div class="row"><button id="yes">Desistir</button><button class="sec" data-close>Voltar</button></div>', async ev => { if (ev.target.id === 'yes') { closeM(); await api('battle', { op: 'forfeit' }); } });
   if ((b = c('[data-leg]'))) return api('legend', { i: +b.dataset.leg });
   if ((b = c('[data-r]'))) return api('route', { route: +b.dataset.r });
   if ((b = c('[data-buy]'))) return api('buy', { item: b.dataset.buy, qty: +b.dataset.q });
@@ -695,3 +688,4 @@ sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && (!session || se
 sb.auth.getSession().then(({ data }) => boot(data.session));
 document.addEventListener('pointerdown', resumeAudio, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+initBattle({ api, modal, closeM, esc, spr, types, TPT, team, fmt, refresh: () => ST && renderTab(true) });

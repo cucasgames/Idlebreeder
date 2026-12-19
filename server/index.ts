@@ -67,7 +67,7 @@ async function state(G: any, extra: any = {}) {
   const p = G.p;
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
-      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid, tower: p.tower || { floor: 0, best: 0 } },
+      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid, tower: p.tower || { floor: 0, best: 0 }, bt: g.battlePending(p) },
     mons: G.mons.map((m: any) => ({ ...g.view(m), obey: g.obeys(p, m, g.regionOf(p)) })), region: g.regionOf(p), cap: g.capFor(p, g.regionOf(p)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, R.reg || 'kanto') >= R.b })), ...extra };
 }
 
@@ -136,6 +136,17 @@ async function handle(uid: string, body: any) {
     case 'dcTake': { const m = mine(G, body.id); if (m.loc !== 'dc') fail('Não está na creche.'); m.loc = teamOf(G).length < 6 ? 'team' : 'box'; m.pos = 99; reorder(G); p.dc.next = 0; break; }
     case 'route_fight': extra.battle = await g.fightRoute(G, Number(body.gi)); break;
     case 'gym': extra.battle = await g.fightGym(G, Number(body.ci)); break;
+    case 'bprev': { extra.preview = await g.battlePreview(G, body.kind === 'gym' ? 'gym' : 'route', Number(body.ref)); break; }
+    case 'battle': {
+      const op = body.op;
+      if (op === 'start') { if (p.bt) { const old = p.bt; delete p.bt; g.event(G, `Você abandonou: ${old.title}.`, 'lose'); } extra.bt = await g.battleStart(G, body.kind === 'gym' ? 'gym' : 'route', Number(body.ref), !!body.auto); }
+      else if (op === 'pick') extra.bt = await g.battleRun(G, String(body.id || ''));
+      else if (op === 'auto') { if (!p.bt) fail('Nenhuma batalha em andamento.'); p.bt.auto = true; extra.bt = await g.battleRun(G, null); }
+      else if (op === 'resume') { if (!p.bt) fail('Nenhuma batalha em andamento.'); extra.bt = await g.battleRun(G, null); }
+      else if (op === 'forfeit') { if (p.bt) { const old = p.bt; delete p.bt; g.event(G, `Você desistiu: ${old.title}.`, 'lose'); } }
+      else fail('Ação inválida.');
+      break;
+    }
     case 'legend': extra.battle = await g.legend(G, Number(body.i)); break;
 
     /* ----- multijogador ----- */

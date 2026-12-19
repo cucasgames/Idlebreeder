@@ -87,3 +87,33 @@ function startMusic() {
 }
 function stopMusic() { clearInterval(musicT); musicT = null; }
 export function resumeAudio() { if (prefs.sfx || prefs.music) ctx(); if (prefs.music && !musicT) startMusic(); }
+
+/* ---------- insígnias (emblemas originais por tipo do ginásio) ---------- */
+const BTYPE = { kanto: ['rock', 'water', 'electric', 'grass', 'poison', 'psychic', 'fire', 'ground'], johto: ['flying', 'bug', 'normal', 'ghost', 'fighting', 'steel', 'ice', 'dragon'] };
+const BCOL = { rock: ['#b8a170', '#7a6440'], water: ['#6fb7ff', '#2a6fd0'], electric: ['#ffe066', '#e0a800'], grass: ['#8ee07a', '#3e9a3a'], poison: ['#d08ae6', '#8a3aa8'], psychic: ['#ff9cc0', '#d0457a'], fire: ['#ffb070', '#e0502a'], ground: ['#e8c47a', '#a8782e'],
+  flying: ['#c6c0ff', '#7a6ee0'], bug: ['#c8e070', '#7a9a20'], normal: ['#e6e0c8', '#a8a080'], ghost: ['#b2a0e0', '#5e4a9a'], fighting: ['#ff9a8a', '#c0302a'], steel: ['#dfe4ec', '#8890a8'], ice: ['#c4f0f4', '#5ab8c8'], dragon: ['#a890ff', '#5a38d0'] };
+const BSHAPE = ['M50 6 88 28 88 72 50 94 12 72 12 28Z', 'M50 4C70 30 86 46 86 64a36 36 0 0 1-72 0C14 46 30 30 50 4Z', 'M50 4 62 38 96 38 68 58 79 92 50 72 21 92 32 58 4 38 38 38Z', 'M50 6C78 6 94 26 94 50S78 94 50 94 6 74 6 50 22 6 50 6Z',
+  'M50 4 94 50 50 96 6 50Z', 'M18 8h64l14 42-46 46L4 50Z', 'M50 4C64 20 92 24 92 46c0 26-24 44-42 50C32 90 8 72 8 46 8 24 36 20 50 4Z', 'M10 20 50 6 90 20 90 60 50 94 10 60Z'];
+const BSYM = {
+  rock: '<path d="M30 64 40 38 58 32 72 48 68 68 44 72Z" fill="#fff8" stroke="#0004" stroke-width="3"/>',
+  water: '<path d="M50 26C60 42 66 50 66 60a16 16 0 0 1-32 0C34 50 40 42 50 26Z" fill="#fffc"/>',
+  electric: '<path d="M56 22 36 54h14l-6 24 22-34H52Z" fill="#fff"/>',
+  grass: '<path d="M30 68C30 40 52 28 72 30 72 54 56 70 30 68Z" fill="#fffc"/><path d="M32 66 62 38" stroke="#0004" stroke-width="3"/>',
+  poison: '<circle cx="42" cy="56" r="12" fill="#fffc"/><circle cx="60" cy="42" r="8" fill="#fffc"/><circle cx="62" cy="62" r="5" fill="#fffc"/>',
+  psychic: '<path d="M50 50m-4 0a4 4 0 1 1 8 0a10 10 0 1 1-20 0a16 16 0 1 1 32 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  fire: '<path d="M50 24C58 40 70 44 66 60a16 16 0 0 1-32 0c0-8 6-12 8-18 4 6 6 8 8 4 2-6-2-14 0-22Z" fill="#fffc"/>',
+  ground: '<path d="M24 70 42 40 52 54 60 44 76 70Z" fill="#fffc"/>',
+  flying: '<path d="M26 60C40 58 50 44 74 34 66 50 60 60 44 66Z" fill="#fffc"/><path d="M34 66C44 68 58 66 70 56" stroke="#fff" stroke-width="4" fill="none"/>',
+  bug: '<ellipse cx="50" cy="56" rx="14" ry="18" fill="#fffc"/><path d="M44 38 36 26M56 38 64 26" stroke="#fff" stroke-width="4" stroke-linecap="round"/>',
+  normal: '<circle cx="50" cy="50" r="18" fill="none" stroke="#fff" stroke-width="6"/><circle cx="50" cy="50" r="6" fill="#fff"/>',
+  ghost: '<path d="M34 72V48a16 16 0 0 1 32 0v24l-6-6-5 6-5-6-5 6-5-6Z" fill="#fffc"/><circle cx="44" cy="50" r="3" fill="#0006"/><circle cx="56" cy="50" r="3" fill="#0006"/>',
+  fighting: '<rect x="34" y="38" width="32" height="26" rx="8" fill="#fffc"/><path d="M42 38v-6M50 38v-8M58 38v-6" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  steel: '<circle cx="50" cy="50" r="15" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="6 4"/><circle cx="50" cy="50" r="5" fill="#fff"/>',
+  ice: '<path d="M50 26V74M29 38l42 24M29 62l42-24" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+  dragon: '<path d="M30 68C40 52 40 36 54 26 52 40 60 44 70 40 64 56 50 66 30 68Z" fill="#fffc"/>'
+};
+export function badgeSvg(reg, i, on, cls = '') {
+  const t = (BTYPE[reg] || BTYPE.kanto)[i % 8], [c1, c2] = BCOL[t], id = `bg${reg[0]}${i}`;
+  return `<svg class="bdgs ${on ? 'on' : ''} ${cls}" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+  <path d="${BSHAPE[i % 8]}" fill="${on ? `url(#${id})` : 'var(--line)'}" stroke="var(--dark)" stroke-width="5" stroke-linejoin="round"/>${on ? BSYM[t] + `<path d="${BSHAPE[i % 8]}" fill="none" stroke="#fff6" stroke-width="2" transform="translate(50 50) scale(.82) translate(-50 -50)"/>` : ''}</svg>`;
+}
