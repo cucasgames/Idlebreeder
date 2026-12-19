@@ -39,6 +39,40 @@ export const CITIES = [
     { n: 'Rota 4', th: 'montanha', min: 9, max: 13, c: [19, 21, 23, 56], r: [], nt: [41], tr: { n: 'Rival', rival: 2 } },
     { n: 'Rotas 24 e 25', th: 'campo', min: 10, max: 15, c: [43, 69, 16, 48], r: [63], nt: [41], tr: { n: 'Montanhista Beto', t: [[74, 16], [66, 16], [95, 17]] } }],
     gym: { tr: [{ n: 'Nadadora Lia', t: [[116, 17], [90, 17]] }, { n: 'Pescador Zé', t: [[118, 18], [60, 18]] }], leader: { n: 'Líder Misty', t: [[120, 19], [121, 22]], iv: 22 }, reward: { ultra: 5, stone: 1, coins: 2000 } } },
+  { n: 'Vermilion', reg: 'kanto', badge: 'Insígnia Trovão', routes: [
+    { n: 'Rota 5', th: 'campo', min: 13, max: 16, c: [16, 52, 43, 69], r: [], nt: [52], tr: { n: 'Jovem Lucas', t: [[52, 16], [43, 16]] } },
+    { n: 'Rota 6', th: 'campo', min: 14, max: 17, c: [16, 52, 43, 69], r: [54], nt: [54], tr: { n: 'Campista Ricardo', t: [[54, 17], [69, 17]] } },
+    { n: 'Rota 11', th: 'campo', min: 15, max: 19, c: [21, 23, 96], r: [], nt: [96], tr: { n: 'Mecânico Bruno', t: [[81, 19], [100, 19]] } },
+    { n: 'Caverna Diglett', th: 'caverna', min: 15, max: 22, c: [50], r: [51], nt: [], tr: { n: 'Montanhista Jorge', t: [[50, 21], [74, 21], [51, 22]] } }],
+    gym: { tr: [{ n: 'Marinheiro Davi', t: [[66, 21], [72, 21]] }, { n: 'Cavalheiro Tom', t: [[100, 22], [25, 22]] }], leader: { n: 'Líder Lt. Surge', t: [[100, 21], [25, 18], [26, 24]], iv: 23 }, reward: { ultra: 5, coins: 3000 } } },
+  { n: 'Celadon', reg: 'kanto', badge: 'Insígnia Arco-Íris', routes: [
+    { n: 'Rota 9', th: 'montanha', min: 16, max: 19, c: [19, 21, 23, 27], r: [29], nt: [41], tr: { n: 'Jovem Pedro', t: [[19, 19], [23, 19], [27, 19]] } },
+    { n: 'Túnel de Pedra', th: 'caverna', min: 15, max: 19, c: [41, 74, 66, 95], r: [104], nt: [], tr: { n: 'Montanhista Lenny', t: [[74, 20], [66, 20], [95, 21]] } },
+    { n: 'Torre Pokémon', th: 'caverna', min: 20, max: 25, c: [92, 104], r: [93], nt: [92], tr: { n: 'Médium Hilda', t: [[92, 23], [92, 24], [93, 25]] } },
+    { n: 'Rotas 7 e 8', th: 'campo', min: 18, max: 22, c: [52, 58, 37, 16], r: [133], nt: [52], tr: { n: 'Jovem Marcos', t: [[58, 22], [37, 22]] } }],
+    gym: { tr: [{ n: 'Garota Lívia', t: [[43, 24], [69, 24]] }, { n: 'Beldade Sara', t: [[44, 26], [70, 26]] }], leader: { n: 'Líder Erika', t: [[71, 29], [114, 24], [45, 29]], iv: 24 }, reward: { stone: 2, coins: 4000 } } },
+  { n: 'Fuchsia', reg: 'kanto', badge: 'Insígnia Alma', routes: [
+    { n: 'Rotas 12 e 13', th: 'campo', min: 22, max: 27, c: [43, 69, 48, 17], r: [132], nt: [48], tr: { n: 'Pescador Ned', t: [[118, 26], [60, 26], [129, 27]] } },
+    { n: 'Rotas 14 e 15', th: 'campo', min: 24, max: 29, c: [44, 70, 49, 17], r: [132], nt: [49], tr: { n: 'Motoqueiro Jaime', t: [[109, 28], [88, 28]] } },
+    { n: 'Pista de Ciclismo', th: 'campo', min: 24, max: 29, c: [19, 20, 21, 22, 84], r: [], nt: [20], tr: { n: 'Motoqueiro Lauro', t: [[109, 29], [109, 29], [110, 30]] } }],
+    gym: { tr: [{ n: 'Malabarista Kirk', t: [[96, 34], [97, 36]] }], leader: { n: 'Líder Koga', t: [[109, 37], [89, 39], [109, 37], [110, 43]], iv: 25 }, reward: { ultra: 10, coins: 5000 } } },
+  { n: 'Saffron', reg: 'kanto', badge: 'Insígnia Pântano', routes: [
+    { n: 'Rotas 19 e 20', th: 'mar', min: 25, max: 35, c: [72, 116, 118, 120], r: [90], nt: [72], tr: { n: 'Nadador Luís', t: [[72, 33], [116, 33], [121, 34]] } },
+    { n: 'Ilhas Seafoam', th: 'caverna', min: 30, max: 36, c: [86, 79, 41, 42], r: [87], nt: [42], tr: { n: 'Mergulhador Teo', t: [[86, 35], [79, 35], [87, 36]] } },
+    { n: 'Silph Co.', th: 'arena', min: 28, max: 35, c: [81, 100], r: [137], nt: [], tr: { n: 'Recruta Rocket', t: [[24, 33], [110, 33], [42, 34]] } }],
+    gym: { tr: [{ n: 'Paranormal Jonas', t: [[64, 38], [96, 38]] }], leader: { n: 'Líder Sabrina', t: [[64, 38], [122, 37], [49, 38], [65, 43]], iv: 26 }, reward: { ultra: 10, coins: 6000 } } },
+  { n: 'Cinnabar', reg: 'kanto', badge: 'Insígnia Vulcão', routes: [
+    { n: 'Rota 21', th: 'mar', min: 30, max: 36, c: [72, 73, 116, 118, 119], r: [131], nt: [73], tr: { n: 'Pescador Hugo', t: [[119, 37], [73, 37], [130, 38]] } },
+    { n: 'Mansão Pokémon', th: 'caverna', min: 32, max: 38, c: [58, 77, 88, 109], r: [132, 126], nt: [88], tr: { n: 'Cientista Ivo', t: [[88, 38], [109, 38], [101, 39]] } }],
+    gym: { tr: [{ n: 'Nerd Erik', t: [[58, 41], [77, 41], [78, 42]] }], leader: { n: 'Líder Blaine', t: [[58, 42], [77, 40], [78, 42], [59, 47]], iv: 27 }, reward: { ultra: 15, coins: 7000 } } },
+  { n: 'Viridian', reg: 'kanto', badge: 'Insígnia Terra', routes: [
+    { n: 'Usina Abandonada', th: 'caverna', min: 32, max: 38, c: [81, 82, 100, 101, 25], r: [125], nt: [], tr: { n: 'Cientista Rui', t: [[82, 40], [101, 40], [125, 41]] } },
+    { n: 'Rota 23', th: 'montanha', min: 40, max: 45, c: [22, 24, 57], r: [], nt: [42], tr: { n: 'Treinadora Elite Ana', t: [[57, 44], [24, 44], [22, 45]] } }],
+    gym: { tr: [{ n: 'Treinador Elite Lucas', t: [[34, 44], [31, 44]] }], leader: { n: 'Líder Giovanni', t: [[111, 45], [51, 42], [31, 44], [34, 45], [112, 50]], iv: 28 }, reward: { ultra: 20, coins: 10000 } } },
+  { n: 'Liga Pokémon', reg: 'kanto', league: 1, badge: 'Campeão de Kanto', routes: [
+    { n: 'Estrada Vitória', th: 'caverna', min: 40, max: 46, c: [66, 67, 74, 75, 95, 41, 42], r: [105], nt: [42], tr: { n: 'Treinador Elite Saulo', t: [[67, 48], [75, 48], [105, 49]] } }],
+    gym: { tr: [{ n: 'Elite 4 Lorelei', t: [[87, 54], [91, 53], [80, 54], [124, 56], [131, 56]] }, { n: 'Elite 4 Bruno', t: [[95, 53], [107, 55], [106, 55], [95, 54], [68, 58]] }, { n: 'Elite 4 Agatha', t: [[94, 56], [42, 56], [93, 55], [24, 58], [94, 60]] }, { n: 'Elite 4 Lance', t: [[130, 58], [148, 56], [148, 56], [142, 60], [149, 62]] }],
+      leader: { n: 'Campeão Rival', t: [[18, 61], [65, 59], [112, 61], [130, 61], [103, 61]], iv: 30 }, reward: { ultra: 30, coins: 30000 } } },
   { n: 'Violet', reg: 'johto', badge: 'Insígnia Zéfiro', routes: [
     { n: 'Rota 29', th: 'campo', min: 16, max: 20, c: [16, 161, 19], r: [], nt: [163], tr: { n: 'Jovem Joel', t: [[161, 19], [16, 20]] } },
     { n: 'Rota 30', th: 'floresta', min: 17, max: 21, c: [10, 13, 165, 16], r: [], nt: [167, 163], tr: { n: 'Caçador de Insetos Wade', t: [[11, 20], [14, 20], [165, 21]] } },
@@ -350,15 +384,15 @@ export function makeGame(D) {
   async function tMon(id, lv, iv) { const m = await newMon(id, lv, { iv: Array(6).fill(Math.min(31, Math.round(iv))), nat: 0, g: null }); m.sh = false; return m; }
   function trainerDef(p, gi) { const tr = ROUTES[gi].tr; if (!tr.rival) return tr; const c = CNT[p.starter] || 4; return { n: 'Rival', t: tr.rival === 1 ? [[16, 8], [c, 9]] : [[17, 17], [63, 16], [19, 15], [c + 1, 18]], iv: 15 }; }
   async function buildT(tr, iv, plus = 0) { const out = []; for (const [id, lv] of tr.t) out.push(await tMon(id, Math.min(100, lv + plus), (tr.iv || iv) + plus / 2)); await loadMoves(out); return out; }
-  async function chainFight(G, list, reg = 'kanto') {
+  async function chainFight(G, list, reg = 'kanto', heal = false) {
     await prepAll(G); let cur = team(G).filter(m => obeys(G.p, m, reg)).map(m => ({ ...m, hp: m.max })); const log = []; let win = 1;
     if (!cur.length) return { win: 2, log: [{ t: `Nenhum Pokémon do seu time obedece nesta região (teto Nv ${capFor(G.p, reg)}).`, a: null, b: snap(list[0].team[0]) }] };
     for (const [k, x] of list.entries()) {
       const alive = cur.filter(m => m.hp > 0);
-      log.push({ t: `${x.n} quer batalhar!${k && list.length > 1 ? ' (sem cura entre as lutas)' : ''}`, a: snap(alive[0]), b: snap(x.team[0]) });
+      log.push({ t: `${x.n} quer batalhar!${k && list.length > 1 && !heal ? ' (sem cura entre as lutas)' : ''}`, a: snap(alive[0]), b: snap(x.team[0]) });
       const res = sim(alive, x.team, true); log.push(...res.log);
       if (res.win !== 1) { win = 2; log.push({ t: `Você perdeu para ${x.n}. Treine mais seu time!`, a: null, b: snap(x.team[0]) }); break; }
-      log.push({ t: `Você venceu ${x.n}!`, a: snap(res.a.find(m => m.hp > 0)), b: null }); cur = res.a;
+      log.push({ t: `Você venceu ${x.n}!${heal && k < list.length - 1 ? ' Seu time foi curado.' : ''}`, a: snap(res.a.find(m => m.hp > 0)), b: null }); cur = heal ? res.a.map(m => ({ ...m, hp: m.max })) : res.a;
     }
     return { win, log };
   }
@@ -374,15 +408,17 @@ export function makeGame(D) {
     const p = G.p, c = CITIES[ci]; if (!c || !gymOpen(p, ci)) throw new Error('Ginásio fechado.');
     const g = c.gym, n = beat(p, 'g' + ci), plus = n * 10, list = [];
     for (const tr of g.tr) list.push({ n: tr.n, team: await buildT(tr, 15, plus) });
-    list.push({ n: g.leader.n, team: await buildT(g.leader, 20, plus) });
-    const res = await chainFight(G, list, c.reg);
+    const lead = c.league ? { ...g.leader, t: [...g.leader.t, [(CNT[p.starter] || 4) + 2, 65]] } : g.leader;
+    list.push({ n: g.leader.n, team: await buildT(lead, 20, plus) });
+    const res = await chainFight(G, list, c.reg, !!c.league);
     if (res.win === 1) {
       p.beat['g' + ci] = n + 1; const rw = g.reward; p.coins += rw.coins * (n + 1);
       if (!n) { if (rw.great) p.balls.great += rw.great; if (rw.ultra) p.balls.ultra += rw.ultra; if (rw.stone) p.items.stone = (p.items.stone || 0) + rw.stone;
-        event(G, `${p.name} conquistou a ${c.badge}!`, 'badge', { species: 0 }); }
+        if (c.league) { p.beat['champ_' + c.reg] = 1; event(G, `${p.name} se tornou ${c.badge}! 🏆`, 'badge', { species: 0 }); }
+        else event(G, `${p.name} conquistou a ${c.badge}!`, 'badge', { species: 0 }); }
       else { let it = ''; if (n === 1 && g.item && !p.items[g.item]) { p.items[g.item] = 1; it = ' e ganhou ' + ITEMS[g.item].n; } event(G, `Revanche ${n} em ${c.n} vencida! +${rw.coins * (n + 1)}₽${it}`, 'win'); }
     } else event(G, `O ginásio de ${c.n} venceu. Treine e volte!`, 'lose');
-    return { title: 'Ginásio de ' + c.n + (n ? ' · revanche ' + n : ''), ...res };
+    return { title: (c.league ? 'Liga Pokémon' : 'Ginásio de ' + c.n) + (n ? ' · revanche ' + n : ''), ...res };
   }
   async function legend(G, i) {
     const p = G.p, L = LEGS[i]; p.legs = p.legs || {};
@@ -451,7 +487,7 @@ export function makeGame(D) {
   }
   async function viewAsync(m) { await prep(m); await loadMoves([m]); return view(m); }
   function journey(p) {
-    return CITIES.map((c, ci) => ({ n: c.n, reg: c.reg, badge: c.badge, beat: beat(p, 'g' + ci), gymOpen: gymOpen(p, ci),
+    return CITIES.map((c, ci) => ({ n: c.n, reg: c.reg, league: !!c.league, badge: c.badge, beat: beat(p, 'g' + ci), gymOpen: gymOpen(p, ci),
       gym: { tr: c.gym.tr.map(t => t.n), leader: c.gym.leader.n },
       routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, nt: r.nt || [], tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
   }
