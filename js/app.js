@@ -543,7 +543,7 @@ T.config = () => `<div class="card"><h3>Som</h3><label class="opt" for="sSfx"><i
 <div class="card"><h3>Notificações no celular</h3><p class="muted" id="pushInfo">${pushInfo()}</p><div class="row"><button id="pushOn">Ativar avisos</button><button class="sec" id="pushOff">Desativar</button></div><p class="muted"><small>Avisa quando um ovo fica pronto, alguém te oferece troca, aceita sua troca, compra seu Pokémon no mercado ou sai sua troca surpresa. No iPhone, primeiro adicione o Pokemoon à tela inicial e abra por lá.</small></p></div>
 <div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
 <div class="card"><h3>Conta</h3><p class="muted">${session && session.user && session.user.user_metadata?.guest ? 'Conta de convidado: o acesso fica salvo neste aparelho e neste navegador. Se limpar os dados do navegador ou trocar de aparelho, use o Backup abaixo.' : 'Logado como ' + esc(session && session.user ? session.user.email || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
-${session && session.user && session.user.user_metadata?.guest ? `<div class="card"><h3>Backup do convidado</h3><p class="muted">Guarde esse código num lugar seguro. Pra entrar em outro aparelho, cole ele lá na tela de login.</p><textarea readonly id="gcode">${esc(btoa(JSON.stringify(guestCreds() || {})))}</textarea></div>` : ''}
+${session && session.user && session.user.user_metadata?.guest ? `<div class="card"><h3>Backup do convidado</h3><p class="muted">Guarde esse código num lugar seguro. Pra entrar em outro aparelho, cole ele lá na tela de login.</p><textarea readonly id="gcode">${esc(btoa(JSON.stringify(guestCreds() || {})))}</textarea></div><div class="card"><h3>Vincular ao Google</h3><p class="muted">Liga seu treinador de convidado a uma conta Google, sem perder nada. Depois é só entrar com o Google em qualquer aparelho.</p><button id="linkG">Vincular conta Google</button></div>` : ''}
 <div class="card"><h3>Sobre</h3><p class="muted">Pokemoon é um projeto de fã, sem fins lucrativos, feito pra jogar entre amigos. Dados e imagens da PokéAPI. Pokémon é marca da Nintendo, Creatures e Game Freak.</p><p class="muted">Instale como app: no celular, use "Adicionar à tela inicial" no menu do navegador.</p></div>`;
 
 /* ================= NOTIFICAÇÕES ================= */
@@ -631,6 +631,7 @@ async function onTabClick(e) {
   if (t.id === 'defEdit') return defenseModal();
   if (t.id === 'fragT') return api('fragTicket');
   if (t.id === 'dcIn') return api('dcPut', { id: $('dcSel').value });
+  if (t.id === 'linkG') { const { error } = await sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (error) toast(/manual linking/i.test(error.message) ? 'A vinculação ainda não foi ligada no servidor.' : error.message, true); return; }
   if (t.id === 'pushOn') return pushOn();
   if (t.id === 'pushOff') return pushOff();
   if (t.id === 'logout') { await sb.auth.signOut(); location.reload(); }
