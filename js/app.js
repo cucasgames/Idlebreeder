@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { animImg, moveFx, weatherOf, ivHex, regionMap, sfx, setSound, soundPrefs, resumeAudio } from './fx.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
 
@@ -109,10 +110,10 @@ async function renderCreate() {
 /* ================= layout ================= */
 const TABS = [
   ['jornada', 'Jornada', 0], ['time', 'Time', 0], ['caixa', 'Caixa', 0], ['dex', 'Pokédex', 0], ['creche', 'Creche', 1], ['loja', 'Loja', 0],
-  ['mercado', 'Mercado', 2], ['trocas', 'Trocas', 2], ['pvp', 'PvP', 2], ['raid', 'Raids', 8], ['ranking', 'Ranking', 0], ['chat', 'Chat', 0], ['perfil', 'Perfil', 0], ['config', 'Ajustes', 0]];
+  ['mercado', 'Mercado', 2], ['trocas', 'Trocas', 2], ['pvp', 'PvP', 2], ['raid', 'Raids', 8], ['torre', 'Torre', 1], ['ranking', 'Ranking', 0], ['chat', 'Chat', 0], ['perfil', 'Perfil', 0], ['config', 'Ajustes', 0]];
 const ICON = { jornada: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>', time: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/>', loja: '<path d="M4 7h16l-1.5 12h-13z"/><path d="M9 7a3 3 0 0 1 6 0"/>', social: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 20c0-2.5 1.5-4.5 4-4.5"/>', mais: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>' };
 const BOTTOM = [['jornada', 'Jornada'], ['time', 'Time'], ['loja', 'Loja'], ['social', 'Social'], ['mais', 'Mais']];
-const GROUP = { social: ['mercado', 'trocas', 'pvp', 'raid', 'ranking', 'chat'], mais: ['dex', 'creche', 'caixa', 'perfil', 'config'] };
+const GROUP = { social: ['mercado', 'trocas', 'pvp', 'raid', 'torre', 'ranking', 'chat'], mais: ['dex', 'creche', 'caixa', 'perfil', 'config'] };
 function shell() {
   $('app').innerHTML = `<header class="top"><h1 id="home"><span class="ball"></span>Pokemoon</h1><span class="chip" id="hC"></span><span class="chip" id="hB"></span><span class="chip" id="hF" title="Fragmentos Lendários"></span><span class="chip" id="hN"></span></header>
   <main><div class="layout"><section class="stage"><div class="scene" id="scene"></div><div class="msg" id="msg"></div>
@@ -142,6 +143,8 @@ function render() {
   $('tabs').innerHTML = TABS.map(([k, n, b]) => `<button class="sec sm ${k === tab ? 'on' : ''} ${locked(b) ? 'lock' : ''}" data-tab="${k}">${locked(b) ? '🔒 ' : ''}${n}</button>`).join('');
   $('bnav').innerHTML = BOTTOM.map(([k, n]) => `<button data-b="${k}" class="${(GROUP[k] ? GROUP[k].includes(tab) : tab === k) ? 'cur' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>${n}</button>`).join('');
   if (me.scene && me.scene.at !== lastScene) { lastScene = me.scene.at; playScene(me.scene); } else if (!me.scene) staticScene();
+  const evo = (me.log || []).filter(l => l.k === 'evo' && l.s1 && l.at > lastEvo).sort((a, b) => a.at - b.at);
+  if (lastEvo === 0) lastEvo = Math.max(1, ...(me.log || []).map(l => l.at)); else if (evo.length) { lastEvo = evo[evo.length - 1].at; if (!$('ov')) evoAnim(evo[evo.length - 1]); }
   renderTab(false);
 }
 
@@ -150,30 +153,42 @@ const TH = (r, night) => { const R = ST.journey.flatMap(c => c.routes).find(x =>
 const byDex = id => { const m = mons().find(x => x.s === id); return m ? m.n : dexNames[id] ? dexNames[id].n : '#' + id; };
 function sceneHtml(f, th, label) {
   const hp = (a, b) => { const p = Math.max(0, Math.round(a / b * 100)); return `<div class="bar"><i style="width:${p}%;background:${p > 50 ? 'var(--ok)' : p > 20 ? 'var(--warn)' : 'var(--bad)'}"></i></div>`; };
-  const W = f.w || f.b, P = f.p || f.a;
-  return `<div class="plat w"></div><div class="plat p"></div>
-  ${W ? `<img class="spr w" id="sW" src="${spr(W.s, W.sh)}" alt="">${W.sh ? '<div class="spark"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>' : ''}<div class="box w"><b>${shS(W.sh)}${esc(W.n)}</b><span class="lv">Nv ${W.lv}</span>${hp(W.hp, W.max)}</div>` : ''}
-  ${P ? `<img class="spr p" id="sP" src="${spr(P.s, P.sh, true)}" alt="" onerror="this.src='${spr(P.s, P.sh)}';this.style.transform='scaleX(-1)'"><div class="box p"><b>${shS(P.sh)}${esc(P.n)}</b><span class="lv">Nv ${P.lv} · ${Math.max(0, P.hp)}/${P.max}</span>${hp(P.hp, P.max)}</div>` : ''}
+  const W = f.w || f.b, P = f.p || f.a, wx = weatherOf(label, th.split(' ')[0], th.includes('noite'));
+  const B = f.ball ? `<span class="capball ${f.ball.ok ? 'ok' : 'no'}"><span class="ball big ${esc(f.ball.k)}"></span>${f.ball.ok ? `<i class="stars ${f.ball.sh ? 'gold' : ''}">✦ ✦ ✦</i>` : ''}</span>` : '';
+  return `${wx ? `<div class="wx ${wx}"></div>` : ''}<div class="plat w"></div><div class="plat p"></div>
+  ${W ? `${f.ball ? B : animImg(W.s, W.sh, false, 'spr w', 'sW')}${W.sh && !f.ball ? '<div class="spark"><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>' : ''}<div class="box w"><b>${shS(W.sh)}${esc(W.n)}</b><span class="lv">Nv ${W.lv}</span>${hp(W.hp, W.max)}</div>` : ''}
+  ${P ? `${animImg(P.s, P.sh, true, 'spr p', 'sP')}<div class="box p"><b>${shS(P.sh)}${esc(P.n)}</b><span class="lv">Nv ${P.lv} · ${Math.max(0, P.hp)}/${P.max}</span>${hp(P.hp, P.max)}</div>` : ''}
   <span class="rname">${esc(label)}</span>`;
 }
-function setScene(f, th, label) { const sc = $('scene'); if (!sc) return; sc.className = 'scene ' + th; sc.innerHTML = sceneHtml(f, th, label); $('msg').textContent = f.t || ''; }
+function setScene(f, th, label, live) { const sc = $('scene'); if (!sc) return; sc.className = 'scene ' + th; sc.innerHTML = sceneHtml(f, th, label); $('msg').textContent = f.t || '';
+  if (!live) return;
+  if (f.fx) { moveFx(sc, f.fx.on === 'p' ? 'p' : 'w', f.fx.t); sfx('hit'); }
+  if (f.ball) { sfx('shake'); setTimeout(() => sfx('shake'), 350); setTimeout(() => sfx(f.ball.ok ? (f.ball.sh ? 'shiny' : 'catch') : 'miss'), 750); }
+  if (/SHINY apareceu/.test(f.t || '')) sfx('shiny'); }
 function staticScene() { const L = team()[0], sf = ST.me.zone === 'safari'; const r = ST.journey.flatMap(c => c.routes).find(x => x.gi === ST.me.route); setScene({ t: sf ? 'Andando pela Zona Safari…' : ST.me.rest > nowS() ? 'Descansando no Centro Pokémon…' : 'Procurando Pokémon na rota…', p: !sf && L ? { s: L.s, sh: L.sh, n: L.n, lv: L.lv, hp: L.hp, max: L.max } : null }, TH(sf ? -1 : ST.me.route, ST.me.night), sf ? 'Zona Safari' : r ? r.n : ''); }
 function playScene(sc) {
   clearInterval(playT); let i = 0; const fr = sc.frames, r = ST.journey.flatMap(c => c.routes).find(x => x.gi === sc.route), th = TH(sc.route, sc.night), lab = sc.route === -1 ? 'Zona Safari' : r ? r.n : '';
-  const step = () => { if (i >= fr.length) { clearInterval(playT); return; } const prev = fr[i - 1], f = fr[i++]; setScene(f, th, lab);
+  const step = () => { if (i >= fr.length) { clearInterval(playT); return; } const prev = fr[i - 1], f = fr[i++]; setScene(f, th, lab, true);
     if (prev && prev.w && f.w && f.w.hp < prev.w.hp) { const e = $('sW'); e && e.classList.add('hit'); } if (prev && prev.p && f.p && f.p.hp < prev.p.hp) { const e = $('sP'); e && e.classList.add('hit'); } };
   step(); playT = setInterval(step, Math.max(450, Math.min(900, 7000 / fr.length)));
 }
 let replayT = null;
 function replay(b) {
   let k = 0; const L = b.log || [];
-  const side = (x, lab, back) => x ? `<div><img src="${spr(x.s, x.sh, back)}" alt="" onerror="this.src='${spr(x.s, x.sh)}'"><br><b>${shS(x.sh)}${esc(x.n)}</b><div class="muted">${esc(lab)} · Nv ${x.lv}</div><div class="bar"><i style="width:${Math.max(0, Math.round(x.hp / x.max * 100))}%"></i></div></div>` : '<div class="muted">—</div>';
+  const side = (x, lab, back) => x ? `<div>${animImg(x.s, x.sh, back)}<br><b>${shS(x.sh)}${esc(x.n)}</b><div class="muted">${esc(lab)} · Nv ${x.lv}</div><div class="bar"><i style="width:${Math.max(0, Math.round(x.hp / x.max * 100))}%"></i></div></div>` : '<div class="muted">—</div>';
   const frame = () => { const f = L[Math.min(k, L.length - 1)] || { t: '' }, end = k >= L.length - 1;
     modal(`<h2>${esc(b.title || 'Batalha')}</h2><div class="vs">${side(f.a, 'Você', true)}${side(f.b, 'Oponente')}</div><div class="msg">${esc(f.t)}</div>
     ${end ? `<h2 style="text-align:center;margin-top:12px">${b.dmg != null ? 'Dano total: ' + fmt(b.dmg) : b.win === 1 ? 'Vitória! 🏆' : 'Derrota…'}${b.elo != null ? ` <span class="pill">${b.elo >= 0 ? '+' : ''}${b.elo} pts</span>` : ''}</h2>` : ''}
     <div class="row">${end ? '' : '<button class="sec" id="skip">Pular</button>'}<button class="sec" data-close>Fechar</button></div>`);
-    const s = $('skip'); if (s) s.onclick = () => { k = L.length - 1; clearInterval(replayT); replayT = null; frame(); }; };
+    const s = $('skip'); if (s) s.onclick = () => { k = L.length - 1; clearInterval(replayT); replayT = null; frame(); };
+    if (f.fx && !end) { const v = document.querySelector('.dlg .vs'); moveFx(v, f.fx.on === 'b' || f.fx.on === 'w' ? 'w' : 'p', f.fx.t); sfx('hit'); }
+    if (end) sfx(b.win === 1 ? 'win' : 'miss'); };
   clearInterval(replayT); frame(); replayT = setInterval(() => { k++; frame(); if (k >= L.length - 1) { clearInterval(replayT); replayT = null; } }, 650);
+}
+let lastEvo = 0;
+function evoAnim(l) {
+  modal(`<div class="evo"><h2>O quê? Está evoluindo!</h2><div class="evobox">${animImg(l.s1, l.sh, false, 'evo1')}${animImg(l.s2, l.sh, false, 'evo2')}</div><p id="evoT" class="muted">…</p><div class="row"><button data-close>Fechar</button></div></div>`);
+  sfx('evo'); setTimeout(() => { const t = $('evoT'); if (t) { t.textContent = l.txt; t.className = 'ok'; } }, 2600);
 }
 function showSummary(s) {
   const h = Math.floor(s.ms / 3600e3), m = Math.floor(s.ms % 3600e3 / 60e3);
@@ -213,16 +228,20 @@ function filterModal() {
 /* ================= cartões ================= */
 function monCard(m, o = {}) {
   const tag = m.loc === 'dc' ? 'creche' : m.loc === 'market' ? 'à venda' : m.loc === 'trade' ? 'em troca' : m.loc === 'team' && m.obey === false ? 'não obedece' : o.lead ? 'líder' : '';
-  return `<button class="mon ${m.sh ? 'sh' : ''} ${o.lead ? 'lead' : ''} ${o.sel ? 'sel' : ''}" data-${o.act || 'mon'}="${esc(m.id)}">${o.ord ? `<span class="ord">${o.ord}</span>` : ''}${tag ? `<span class="tag">${tag}</span>` : ''}<img src="${spr(m.s, m.sh)}" alt="" loading="lazy"><b>${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</b><small>Nv ${m.lv} · PdP ${m.pdp}</small>${tierB(m.ivp)}</button>`;
+  const ic = `${m.fav ? '<span class="mi fav" title="Favorito">♥</span>' : ''}${m.lk ? '<span class="mi" title="Com cadeado">🔒</span>' : ''}${m.pk > Date.now() ? '<span class="mi pk" title="Pokérus: XP em dobro">PKRS</span>' : ''}`;
+  return `<button class="mon ${m.sh ? 'sh' : ''} ${o.lead ? 'lead' : ''} ${o.sel ? 'sel' : ''}" data-${o.act || 'mon'}="${esc(m.id)}">${o.ord ? `<span class="ord">${o.ord}</span>` : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${ic ? `<span class="mis">${ic}</span>` : ''}<img src="${spr(m.s, m.sh)}" alt="" loading="lazy"><b>${shS(m.sh)}${esc(m.nk || m.n)} ${gS(m.g)}</b><small>${m.nk ? esc(m.n) + ' · ' : ''}Nv ${m.lv} · PdP ${m.pdp}</small>${tierB(m.ivp)}</button>`;
 }
 function monDetail(id) {
   const m = byId(id); if (!m) return; const [nu, nd] = natMod(m.nat), inT = m.loc === 'team', canMove = ['team', 'box'].includes(m.loc);
-  modal(`<img class="big" src="${spr(m.s, m.sh)}" alt=""><h2 style="text-align:center">${shS(m.sh)}${esc(m.n)} ${gS(m.g)}</h2>
+  modal(`${animImg(m.s, m.sh, false, 'big')}<h2 style="text-align:center">${shS(m.sh)}${esc(m.nk || m.n)} ${gS(m.g)} ${m.fav ? '<span class="fav">♥</span>' : ''}${m.lk ? ' 🔒' : ''}</h2>${m.nk ? `<p class="muted" style="text-align:center;margin:0">${esc(m.n)}</p>` : ''}
   <p style="text-align:center;margin:4px 0">Nv ${m.lv} · PdP <b>${m.pdp}</b><br>${types(m.t)} ${tierB(m.ivp)}</p>
   <p class="muted" style="text-align:center;margin:0">Natureza ${NAT[m.nat]}${nu > 0 ? ` (+${SL[nu]}, −${SL[nd]})` : ' (neutra)'} · Treinador original: ${esc(m.otn || '?')}${m.ot !== ST.me.uid ? ' (recebido)' : ''}</p>
   <div class="bar xp" title="XP"><i style="width:${Math.min(100, Math.round((m.xp - m.px) / Math.max(1, m.nx - m.px) * 100))}%"></i></div>
+  ${m.pk > Date.now() ? '<p class="ok" style="text-align:center;margin:4px 0">Pokérus ativo: XP em dobro</p>' : ''}
+  <div class="hexwrap">${ivHex(m.iv)}</div>
   <div class="stats"><span></span><span class="muted">Valor</span><span class="muted">IV</span><span></span>${m.st.map((v, i) => `<span class="${i === nu ? 'up' : i === nd ? 'dn' : ''}">${SL[i]}</span><b>${v}</b><div class="bar"><i style="width:${m.iv[i] / 31 * 100}%;background:${m.iv[i] === 31 ? 'var(--gold)' : 'var(--blue)'}"></i></div><span>${m.iv[i]}/31</span>`).join('')}</div>
-  <div class="moves">${m.mv.map(x => `<div><b>${esc(x.n)}</b><br>${types([x.t])} <span class="muted">Poder ${x.p || '?'}</span></div>`).join('')}</div>
+  <div class="moves">${m.mv.map(x => `<div><b>${esc(x.n)}</b>${(m.egm || []).map(e => e.replace(/-/g, ' ').toLowerCase()).includes(x.n.toLowerCase()) ? ' <span class="pill" title="Golpe de ovo">ovo</span>' : ''}<br>${types([x.t])} <span class="muted">Poder ${x.p || '?'}</span></div>`).join('')}</div>
+  <div class="row"><button class="sec sm" data-a="nick">${m.nk ? 'Mudar apelido' : 'Dar apelido'}</button><button class="sec sm" data-a="fav">${m.fav ? '♥ Desfavoritar' : '♡ Favoritar'}</button><button class="sec sm" data-a="lock">${m.lk ? '🔓 Tirar cadeado' : '🔒 Cadeado'}</button></div>
   <div class="row">${inT && m.pos !== team()[0].pos ? '<button data-a="lead">Tornar líder</button>' : ''}
   ${inT && team().length > 1 ? '<button class="sec" data-a="toBox">Mandar pra caixa</button>' : ''}${m.loc === 'box' && team().length < 6 ? '<button data-a="toTeam">Colocar no time</button>' : ''}
   ${canMove && !locked(1) ? '<button class="sec" data-a="dcPut">Deixar na creche</button>' : ''}${m.loc === 'dc' ? '<button data-a="dcTake">Tirar da creche</button>' : ''}
@@ -235,6 +254,8 @@ function monDetail(id) {
     if (k === 'sell') return sellModal(m); if (k === 'offer') return offerModal(m);
     if (k === 'hunt') { closeM(); return api('hunt', { species: m.s }).then(r => r.ok && toast(`Corrente de ${m.n} começou!`)); }
     if (k === 'wonder') return wonderModal(m);
+    if (k === 'nick') { modal(`<h2>Apelido</h2><input id="nk" maxlength="12" value="${esc(m.nk || '')}" placeholder="${esc(m.n)}"><p class="muted small">Até 12 letras. Deixe vazio pra voltar ao nome da espécie.</p><div class="row"><button id="go">Salvar</button><button class="sec" data-close>Cancelar</button></div>`, async ev => { if (ev.target.id === 'go') { const v = $('nk').value; closeM(); await api('nick', { id: m.id, name: v }); } }); return; }
+    if (k === 'fav' || k === 'lock') { await api(k, { id: m.id }); return monDetail(m.id); }
     if (k === 'release') { modal(`<h2>Soltar ${esc(m.n)}?</h2><p>Ele vai embora pra sempre e você recebe ${10 + m.lv * 2}₽. Não dá pra desfazer.</p><div class="row"><button id="yes">Soltar</button><button class="sec" data-close>Cancelar</button></div>`, async ev => { if (ev.target.id === 'yes') { closeM(); await api('release', { id: m.id }); } }); return; }
     closeM(); await api(k, { id: m.id }); });
 }
@@ -251,7 +272,10 @@ function renderTab(force) {
 }
 const T = {};
 T.jornada = () => {
-  let h = '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
+  const curReg = (ST.journey.find(c => c.routes.some(r => r.gi === ST.me.route)) || ST.journey[0]).reg;
+  let h = `<div class="seg"><button class="sec sm ${jView === 'lista' ? 'on' : ''}" data-jview="lista">Lista</button><button class="sec sm ${jView === 'mapa' ? 'on' : ''}" data-jview="mapa">Mapa</button></div>`;
+  if (jView === 'mapa') { const regs = ['kanto', ...(ST.me.johtoOpen ? ['johto'] : [])]; return h + regs.map(rg => `<div class="card"><h3>${rg === 'johto' ? 'Johto' : 'Kanto'}</h3>${regionMap(ST.journey, rg, ST.me.route)}<p class="muted small">Dourado: concluída · vermelho: aberta · cinza: trancada. Toque numa cidade pra ver as rotas.</p></div>`).join(''); }
+  h += '<p class="muted">Capture todos os comuns de uma rota pra chamar o desafiante. Vencendo, a próxima rota abre. Depois das rotas da cidade, o ginásio (sem cura entre as lutas).</p>';
   let lastReg = '';
   const regDone = reg => ST.journey.some(c => c.reg === reg && c.league && c.beat);
   ST.journey.forEach((c, ci) => {
@@ -280,19 +304,21 @@ T.jornada = () => {
   return h;
 };
 T.time = () => { const t = team(), dis = t.filter(m => m.obey === false).length; return `<p class="muted">Seu time de até 6 Pokémon. O primeiro é o líder nas rotas. Toque pra ver IVs, natureza e golpes.</p>${dis ? `<div class="card"><b>${dis} Pokémon não obedece${dis > 1 ? 'm' : ''} nesta região</b><p class="muted" style="margin:4px 0 0">Pokémon de outra região acima do Nv ${ST.cap} ficam de fora das batalhas aqui. O teto sobe 10 níveis a cada insígnia da região. Pokémon capturados nesta região sempre obedecem.</p></div>` : ''}<div class="grid">${t.map((m, i) => monCard(m, { lead: i === 0 })).join('')}</div>`; };
-let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto', openCity = new Set(), openReg = new Set();
+let boxQ = { q: '', sort: 'pdp', sh: false }, dexReg = 'kanto', openCity = new Set(), openReg = new Set(), selMode = false, selIds = new Set(), jView = 'lista';
 T.caixa = () => {
   let l = mons().filter(m => m.loc !== 'team'); const all = l.length;
   if (boxQ.q) l = l.filter(m => m.n.toLowerCase().includes(boxQ.q.toLowerCase())); if (boxQ.sh) l = l.filter(m => m.sh);
   l.sort((a, b) => boxQ.sort === 'iv' ? b.ivp - a.ivp : boxQ.sort === 'lv' ? b.lv - a.lv : boxQ.sort === 'dex' ? a.s - b.s : b.pdp - a.pdp);
   return `<p class="muted">${owned().length} Pokémon · ${owned().filter(m => m.sh).length} shiny</p><div class="toolbar"><input id="bq" placeholder="Buscar espécie" value="${esc(boxQ.q)}"><select id="bs"><option value="pdp">Maior PdP</option><option value="iv" ${boxQ.sort === 'iv' ? 'selected' : ''}>Maior IV</option><option value="lv" ${boxQ.sort === 'lv' ? 'selected' : ''}>Maior nível</option><option value="dex" ${boxQ.sort === 'dex' ? 'selected' : ''}>Nº da Pokédex</option></select><label class="opt" style="border:0;padding:0"><input type="checkbox" id="bsh" ${boxQ.sh ? 'checked' : ''}><span>Só shinies</span></label></div>
-  ${all ? `<div class="grid">${l.map(m => monCard(m)).join('') || '<p class="muted">Nada encontrado.</p>'}</div>` : '<div class="card empty"><span class="ball big"></span><p>Sua caixa está vazia. Capturas com o time cheio vêm pra cá.</p></div>'}`;
+  <div class="row">${selMode ? `<button id="selAll" class="sec sm">Selecionar todos da busca</button><button id="selGo" class="sm" ${selIds.size ? '' : 'disabled'}>Soltar ${selIds.size} (+${fmt([...selIds].map(byId).filter(Boolean).reduce((a, m) => a + 10 + m.lv * 2, 0))}₽)</button><button id="selOff" class="ghost sm">Cancelar</button>` : '<button id="selOn" class="sec sm">Soltar vários</button>'}</div>
+  ${selMode ? '<p class="muted small">Toque nos Pokémon pra marcar. Favoritos (♥), com cadeado (🔒) e do time de PvP não são soltos.</p>' : ''}
+  ${all ? `<div class="grid">${l.map(m => monCard(m, selMode ? { act: 'pickrel', sel: selIds.has(m.id) } : {})).join('') || '<p class="muted">Nada encontrado.</p>'}</div>` : '<div class="card empty"><span class="ball big"></span><p>Sua caixa está vazia. Capturas com o time cheio vêm pra cá.</p></div>'}`;
 };
 T.dex = () => {
   if (!Object.keys(dexNames).length && !T.dex.asked) { T.dex.asked = 1; api('dex', {}, true).then(r => { if (r.dex) { dexNames = r.dex; renderTab(true); } }); }
   const c = ST.me.caught, s = ST.me.seen, J = dexReg === 'johto' && ST.me.johtoOpen, a0 = J ? 152 : 1, a1 = J ? 251 : 151, got = J ? ST.me.johto : ST.me.kanto, tot = J ? 99 : 150;
   let h = `${ST.me.johtoOpen ? `<div class="seg"><button class="sec sm ${!J ? 'on' : ''}" data-dexr="kanto">Kanto</button><button class="sec sm ${J ? 'on' : ''}" data-dexr="johto">Johto</button></div>` : ''}<p class="muted">${J ? 'Johto' : 'Kanto'}: <b>${got}/${tot}</b> capturados${got >= tot ? ' · Shiny Charm ativo (+2/4096)' : ` · capture ${tot} pra ganhar o Shiny Charm (${J ? 'Celebi' : 'Mew'} é de evento e não conta)`}</p><div class="bar big xp"><i style="width:${got / tot * 100}%"></i></div><div class="dex">`;
-  for (let i = a0; i <= a1; i++) { const k = c.includes(i) ? 'c' : s.includes(i) ? 'seen' : 'no'; h += `<div class="${k}"><img src="${spr(i)}" alt="" loading="lazy"><br>#${String(i).padStart(3, '0')}<br><b>${k === 'no' ? '???' : esc(dexNames[i] ? dexNames[i].n : '…')}</b></div>`; }
+  for (let i = a0; i <= a1; i++) { const k = c.includes(i) ? 'c' : s.includes(i) ? 'seen' : 'no'; h += `<div class="${k}" data-dex="${k === 'no' ? '' : i}" style="cursor:${k === 'no' ? 'default' : 'pointer'}"><img src="${spr(i)}" alt="" loading="lazy"><br>#${String(i).padStart(3, '0')}<br><b>${k === 'no' ? '???' : esc(dexNames[i] ? dexNames[i].n : '…')}</b></div>`; }
   return h + '</div>';
 };
 T.creche = () => {
@@ -348,7 +374,7 @@ T.trocas = () => {
     ${old.length ? `<div class="card"><h3>Histórico</h3>${old.map(t => `<div class="rt small">${esc(t.from_name)} → ${esc(t.to_name)}: ${esc(t.offer_snap.n)} · <b>${({ done: 'concluída', declined: 'recusada', cancelled: 'cancelada' })[t.status]}</b> · ${ago(t.closed_at || t.created_at)}</div>`).join('')}</div>` : ''}`;
   }, 15000);
 };
-async function trainers() { return q('trainers', async () => { const { data } = await sb.from('profiles').select('id,name,elo,pvp_w,pvp_l,shinies,dex,best_pdp,badges,avatar,defense,created_at').order('elo', { ascending: false }).limit(200); return data || []; }, 30000); }
+async function trainers() { return q('trainers', async () => { const { data } = await sb.from('profiles').select('id,name,elo,pvp_w,pvp_l,shinies,dex,best_pdp,badges,avatar,defense,created_at,tower').order('elo', { ascending: false }).limit(200); return data || []; }, 30000); }
 async function offerModal(m) {
   const list = (await trainers()).filter(t => t.id !== ST.me.uid);
   if (!list.length) return toast('Ainda não tem outros treinadores.', true);
@@ -413,7 +439,7 @@ T.raid = () => {
 };
 let rk = 'elo';
 T.ranking = () => lazy('trainers', trainers, list => {
-  const K = { elo: ['PvP', t => t.elo + ' pts'], shinies: ['Shinies', t => t.shinies + ' ★'], dex: ['Pokédex', t => t.dex + '/151'], best_pdp: ['Maior PdP', t => fmt(t.best_pdp)], badges: ['Insígnias', t => t.badges] };
+  const K = { elo: ['PvP', t => t.elo + ' pts'], shinies: ['Shinies', t => t.shinies + ' ★'], dex: ['Pokédex Kanto', t => t.dex + '/151'], best_pdp: ['Maior PdP', t => fmt(t.best_pdp)], badges: ['Insígnias', t => t.badges], tower: ['Torre', t => 'andar ' + (t.tower || 0)] };
   const l = [...list].sort((a, b) => b[rk] - a[rk]);
   return `<div class="seg">${Object.entries(K).map(([k, [n]]) => `<button class="sec sm ${k === rk ? 'on' : ''}" data-rk="${k}">${n}</button>`).join('')}</div>
   <div class="card">${l.map((t, i) => `<div class="rank ${t.id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><img src="${spr(t.avatar)}" alt=""><b data-prof="${t.id}" style="cursor:pointer">${esc(t.name)}</b><span>${K[rk][1](t)}</span></div>`).join('')}</div>
@@ -428,8 +454,10 @@ const chatLine = m => `<div class="m ${m.user_id === ST.me.uid ? 'mine' : ''}"><
 T.chat = () => `<div class="card chat"><div class="msgs">${chatMsgs.map(chatLine).join('') || '<p class="muted">Ninguém falou nada ainda. Diga oi!</p>'}</div><form id="chatF"><input id="chatIn" maxlength="240" placeholder="Mensagem pro grupo" autocomplete="off"><button>Enviar</button></form></div>`;
 T.perfil = () => {
   const me = ST.me, own = owned(), best = [...own].sort((a, b) => b.pdp - a.pdp).slice(0, 6);
-  return `<div class="card" style="text-align:center"><img src="${spr(team()[0] ? team()[0].s : 25, team()[0] && team()[0].sh)}" alt="" style="width:120px;height:120px;image-rendering:pixelated"><h2>${esc(me.name)}</h2><p class="muted">ID ${esc(me.tid)}</p>
-  <div class="row" style="justify-content:center">${ST.journey.filter(c => c.beat).map(c => `<span class="badge">${esc(c.badge)}</span>`).join('') || '<span class="muted">Sem insígnias ainda</span>'}</div></div>
+  const L0 = team()[0], champ = ST.journey.filter(c => c.league && c.beat).map(c => c.reg === 'johto' ? 'Campeão de Johto' : 'Campeão de Kanto');
+  const BC = { kanto: ['#9a9a9a', '#3d8bfd', '#f2c014', '#4caf50', '#c03eaa', '#e0b24a', '#e3352f', '#2e9e6a'], johto: ['#8fb6d9', '#5a9e3a', '#c9c9c9', '#7a5aa8', '#a0522d', '#9aa0a6', '#7ec8e3', '#4a3a8a'] };
+  return `<div class="tcard"><div class="tc-top"><span class="ball"></span> CARTÃO DE TREINADOR</div><div class="tc-body">${L0 ? animImg(L0.s, L0.sh, false, 'tc-mon') : ''}<div><h2>${esc(me.name)}</h2><p>ID ${esc(me.tid)}</p><p>${champ.length ? '🏆 ' + champ.join(' · ') : me.badges + ' insígnias'}</p><p>Pokédex ${me.kanto + (me.johto || 0)} · Shinies ${own.filter(m => m.sh).length} · Torre ${(me.tower || {}).best || 0}</p></div></div>
+  ${['kanto', 'johto'].map(rg => { const cs = ST.journey.filter(c => c.reg === rg && !c.league); return `<div class="bcase"><span class="bl">${rg === 'johto' ? 'Johto' : 'Kanto'}</span>${cs.map((c, i) => `<span class="bdg ${c.beat ? 'on' : ''}" title="${esc(c.badge)}" style="--bc:${BC[rg][i % 8]}"></span>`).join('')}</div>`; }).join('')}</div>
   <div class="card"><div class="list">
   ${[['Pokédex de Kanto', me.kanto + '/151'], ['Pokémon', own.length], ['Shinies', own.filter(m => m.sh).length], ['Vitórias nas rotas', fmt(me.stats.wins)], ['Capturas', fmt(me.stats.caught)], ['Ovos chocados', fmt(me.stats.hatched)], ['PvP', `${me.elo} pts · ${me.pvp[0]}V ${me.pvp[1]}D`], ['Lendários', own.filter(m => [144, 145, 146, 150, 151].includes(m.s)).length]].map(([a, b]) => `<div class="li"><div class="grow"><b>${a}</b></div><span>${b}</span></div>`).join('')}</div></div>
   <div class="card"><h3>Mais fortes</h3><div class="grid">${best.map(m => monCard(m)).join('')}</div></div>`;
@@ -442,12 +470,41 @@ async function profileModal(uid) {
   <h3>Mais fortes</h3><div class="sp" style="justify-content:center">${(data || []).map(p => `<span title="Nv ${p.data.lv} · IV ${p.ivp}% · PdP ${p.pdp}"><img src="${spr(p.species, p.shiny)}" alt=""></span>`).join('')}</div>
   <div class="row">${!locked(2) && (t.defense || []).length >= 4 ? `<button data-chal="${t.id}">Desafiar no PvP</button>` : ''}<button class="sec" data-close>Fechar</button></div>`, e => { const b = e.target.closest('[data-chal]'); if (b) challenge(b.dataset.chal); });
 }
-T.config = () => `<div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
+T.torre = () => {
+  if (locked(1)) return lockedCard(1, 'Torre de Batalha');
+  const T0 = ST.me.tower || { floor: 0, best: 0 }, next = T0.floor + 1, lv = Math.min(100, 20 + next * 2), n = next >= 50 ? 6 : next >= 20 ? 5 : next >= 10 ? 4 : 3;
+  return `<div class="card tower"><div class="spread"><div><h2>Torre de Batalha</h2><p class="muted" style="margin:4px 0 0">Andares sem fim, cada um mais forte. Perdeu, a sequência volta pro térreo.</p></div><span class="ball big"></span></div>
+  <div class="tstats"><div><b>${T0.floor}</b><span>andar atual</span></div><div><b>${T0.best}</b><span>seu recorde</span></div></div>
+  <p class="muted">Próximo: <b>andar ${next}</b> · ${n} Pokémon aleatórios nível ${lv}${next > 40 ? ` com +${(next - 40) * 2}% de força` : ''}. Seu time entra curado.</p>
+  <div class="row"><button data-tower>Desafiar o andar ${next}</button></div>
+  <p class="muted small">Prêmios: 40₽ × andar a cada vitória, Fragmento Lendário a cada 10 andares e Ticket de Raid a cada 25.</p></div>
+  <div class="card"><div class="spread"><h3>Mais alto da Torre</h3><button class="sec sm" data-refresh="trainers">Atualizar</button></div><div id="towerRank"><p class="muted">Carregando…</p></div></div>`;
+};
+async function dexModal(id) {
+  const m = mons().find(x => x.s === id), caught = ST.me.caught.includes(id);
+  const where = ST.journey.flatMap(c => c.routes.filter(r => [...r.c, ...r.r, ...(r.nt || [])].includes(id)).map(r => `${r.n}${r.nt && r.nt.includes(id) && !r.c.includes(id) && !r.r.includes(id) ? ' 🌙' : r.r.includes(id) ? ' ★' : ''}`));
+  const raid = (ST.raids || []).find(R => R.id === id);
+  modal(`<div style="text-align:center">${animImg(id, false, false, 'big')}<h2>#${String(id).padStart(3, '0')} ${esc(dexNames[id] ? dexNames[id].n : byDex(id))}</h2><div>${types(dexNames[id] ? dexNames[id].t : (m ? m.t : []))}</div></div>
+  <p id="dexFlav" class="msg">Carregando a descrição…</p><div id="dexInfo" class="muted"></div>
+  <h3 style="margin-top:12px">Onde encontrar</h3><p class="muted">${where.length ? esc(where.join(' · ')) : raid ? 'Raid' : 'Por evolução, creche ou troca.'}${raid && where.length ? ' · Raid' : ''}</p>
+  <p class="muted small">${caught ? '✓ Capturado' : 'Visto, ainda não capturado'}</p>
+  <div class="row">${caught ? `<button class="sec" id="dexHunt">Caçar esta espécie</button>` : ''}<button class="sec" data-close>Fechar</button></div>`, e => { if (e.target.id === 'dexHunt') { closeM(); api('hunt', { species: id }); } });
+  try {
+    const [sp, pk] = await Promise.all([fetch('https://pokeapi.co/api/v2/pokemon-species/' + id).then(r => r.json()), fetch('https://pokeapi.co/api/v2/pokemon/' + id).then(r => r.json())]);
+    const fl = sp.flavor_text_entries.find(f => f.language.name === 'es') || sp.flavor_text_entries.find(f => f.language.name === 'en');
+    const g = (sp.genera.find(x => x.language.name === 'es') || sp.genera.find(x => x.language.name === 'en') || {}).genus || '';
+    const a = $('dexFlav'), b = $('dexInfo'); if (a) a.textContent = fl ? fl.flavor_text.replace(/[\f\n\r]+/g, ' ') : 'Sem descrição.';
+    if (b) b.textContent = `${g} · ${(pk.height / 10).toLocaleString('pt-BR')} m · ${(pk.weight / 10).toLocaleString('pt-BR')} kg`;
+  } catch { const a = $('dexFlav'); if (a) a.textContent = 'Não deu pra carregar a descrição agora.'; }
+}
+T.config = () => `<div class="card"><h3>Som</h3><label class="opt" for="sSfx"><input type="checkbox" id="sSfx" ${soundPrefs().sfx ? 'checked' : ''}><span><b>Efeitos sonoros</b><small>Golpes, capturas, shinies e evoluções</small></span></label><label class="opt" for="sMus"><input type="checkbox" id="sMus" ${soundPrefs().music ? 'checked' : ''}><span><b>Música 8-bit</b><small>Melodia original em loop</small></span></label></div>
+<div class="card"><h3>Aparência</h3><div class="seg">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, n]) => `<button class="sec sm ${theme() === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
 <div class="card"><h3>Conta</h3><p class="muted">${session && session.user && session.user.user_metadata?.guest ? 'Conta de convidado: o acesso fica salvo neste aparelho e neste navegador. Se limpar os dados do navegador ou trocar de aparelho, use o Backup abaixo.' : 'Logado como ' + esc(session && session.user ? session.user.email || '' : '')}</p><div class="row"><button class="sec" id="logout">Sair</button></div></div>
 ${session && session.user && session.user.user_metadata?.guest ? `<div class="card"><h3>Backup do convidado</h3><p class="muted">Guarde esse código num lugar seguro. Pra entrar em outro aparelho, cole ele lá na tela de login.</p><textarea readonly id="gcode">${esc(btoa(JSON.stringify(guestCreds() || {})))}</textarea></div>` : ''}
 <div class="card"><h3>Sobre</h3><p class="muted">Pokemoon é um projeto de fã, sem fins lucrativos, feito pra jogar entre amigos. Dados e imagens da PokéAPI. Pokémon é marca da Nintendo, Creatures e Game Freak.</p><p class="muted">Instale como app: no celular, use "Adicionar à tela inicial" no menu do navegador.</p></div>`;
 
 async function afterTab() {
+  if (tab === 'torre' && !locked(1)) { const l = (await trainers()).filter(x => x.tower > 0).sort((a, b) => b.tower - a.tower).slice(0, 20); const el = $('towerRank'); if (el) el.innerHTML = l.map((x, i) => `<div class="rank ${x.id === ST.me.uid ? 'me' : ''}"><span class="n">${i + 1}</span><img src="${spr(x.avatar)}" alt=""><b>${esc(x.name)}</b><span>andar ${x.tower}</span></div>`).join('') || '<p class="muted">Ninguém subiu ainda. Seja o primeiro!</p>'; }
   if (tab === 'chat') { const b = document.querySelector('.msgs'); if (b) b.scrollTop = b.scrollHeight; }
   if (tab === 'ranking') { const { data } = await sb.from('feed').select('*').order('id', { ascending: false }).limit(30); const el = $('feedl'); if (el) el.innerHTML = (data || []).map(f => `<div class="li">${f.species ? `<img src="${spr(f.species, f.shiny)}" alt="">` : ''}<div class="grow"><span>${esc(f.text)}</span><span class="muted small"> · ${ago(f.at)}</span></div></div>`).join('') || '<p class="muted">Nada ainda.</p>'; }
   if (tab === 'pvp' && !locked(2)) { const { data } = await sb.from('battles').select('id,a,b,a_name,b_name,winner,elo_delta,created_at,log').or(`a.eq.${ST.me.uid},b.eq.${ST.me.uid}`).order('id', { ascending: false }).limit(15); const el = $('bhist'); if (el) { cache.battles = data || []; el.innerHTML = (data || []).map(b => { const att = b.a === ST.me.uid, won = (b.winner === 1) === att; return `<div class="li"><div class="grow"><b>${att ? 'Você desafiou ' + esc(b.b_name) : esc(b.a_name) + ' te desafiou'}</b><span class="muted small">${won ? '<span class="ok">vitória</span>' : '<span class="bad">derrota</span>'} · ${ago(b.created_at)}</span></div><button class="sec sm" data-replay="${b.id}">Ver</button></div>`; }).join('') || '<p class="muted">Nenhuma batalha ainda.</p>'; } }
@@ -472,6 +529,15 @@ async function onTabClick(e) {
   if ((b = c('[data-prof]'))) return profileModal(b.dataset.prof);
   if ((b = c('[data-rk]'))) { rk = b.dataset.rk; return renderTab(true); }
   if ((b = c('[data-elm]'))) { const r = await api('johtoStarter', { starter: +b.dataset.elm }); if (r.ok) toast('Seu novo parceiro entrou no time!'); return; }
+  if ((b = c('[data-jview]'))) { jView = b.dataset.jview; return renderTab(true); }
+  if ((b = c('[data-mapcity]'))) { const ci = +b.dataset.mapcity; if (!ST.journey[ci].routes[0].open) return; jView = 'lista'; openCity.add(ci); openReg.add(ST.journey[ci].reg); renderTab(true); return; }
+  if ((b = c('[data-dex]'))) { if (b.dataset.dex) dexModal(+b.dataset.dex); return; }
+  if ((b = c('[data-pickrel]'))) { const id = b.dataset.pickrel; selIds.has(id) ? selIds.delete(id) : selIds.add(id); return renderTab(true); }
+  if ((b = c('[data-tower]'))) { const r = await api('tower'); if (r.ok) { inval('trainers'); } return; }
+  if (t.id === 'selOn') { selMode = true; selIds.clear(); return renderTab(true); }
+  if (t.id === 'selOff') { selMode = false; selIds.clear(); return renderTab(true); }
+  if (t.id === 'selAll') { $('tabc').querySelectorAll('[data-pickrel]').forEach(x => { const m = byId(x.dataset.pickrel); if (m && !m.fav && !m.lk && m.loc === 'box') selIds.add(m.id); }); return renderTab(true); }
+  if (t.id === 'selGo') { const ids = [...selIds]; return modal(`<h2>Soltar ${ids.length} Pokémon?</h2><p>Eles vão embora pra sempre. Não dá pra desfazer.</p><div class="row"><button id="yes">Soltar</button><button class="sec" data-close>Cancelar</button></div>`, async ev => { if (ev.target.id === 'yes') { closeM(); const r = await api('releaseMany', { ids }); if (r.ok) { toast(`${r.released} Pokémon soltos.`); selMode = false; selIds.clear(); renderTab(true); } } }); }
   if ((b = c('[data-city]'))) { const k = +b.dataset.city; openCity.has(k) ? openCity.delete(k) : openCity.add(k); return renderTab(true); }
   if ((b = c('[data-reg]'))) { const k = b.dataset.reg; openReg.has(k) ? openReg.delete(k) : openReg.add(k); return renderTab(true); }
   if ((b = c('[data-dexr]'))) { dexReg = b.dataset.dexr; return renderTab(true); }
@@ -487,6 +553,7 @@ async function onTabClick(e) {
 function onTabSubmit(e) { if (e.target.id === 'chatF') { e.preventDefault(); const i = $('chatIn'), v = i.value.trim(); if (!v) return; i.value = ''; api('chat', { text: v }, false); } }
 function onTabInput(e) {
   const t = e.target;
+  if (t.id === 'sSfx') { setSound('sfx', t.checked); if (t.checked) sfx('catch'); return; } if (t.id === 'sMus') return setSound('music', t.checked);
   if (t.id === 'bq') { boxQ.q = t.value; return reGrid(); } if (t.id === 'bs') { boxQ.sort = t.value; return renderTab(true); } if (t.id === 'bsh') { boxQ.sh = t.checked; return renderTab(true); }
   if (t.id === 'mq') { mk.q = t.value; return reGrid(); } if (t.id === 'ms') { mk.sort = t.value; return renderTab(true); } if (t.id === 'msh') { mk.sh = t.checked; return renderTab(true); }
 }
@@ -533,4 +600,5 @@ async function boot(s) {
 }
 sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_IN' && (!session || session.user.id !== s.user.id)) boot(s); if (ev === 'SIGNED_OUT') boot(null); if (ev === 'TOKEN_REFRESHED') session = s; });
 sb.auth.getSession().then(({ data }) => boot(data.session));
+document.addEventListener('pointerdown', resumeAudio, { once: true });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
