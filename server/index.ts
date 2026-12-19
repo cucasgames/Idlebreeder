@@ -64,8 +64,8 @@ async function state(G: any, extra: any = {}) {
   const p = G.p;
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
-      kanto: g.kanto(p), rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
-    mons: G.mons.map((m: any) => g.view(m)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.badges(p) >= R.b })), ...extra };
+      kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
+    mons: G.mons.map((m: any) => g.view(m)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, 'kanto') >= R.b })), ...extra };
 }
 
 /* ---------- ações ---------- */
@@ -117,7 +117,7 @@ async function handle(uid: string, body: any) {
       const c = 10 + m.lv * 2; G.mons = G.mons.filter((x: any) => x.id !== m.id); p.coins += c; reorder(G); g.event(G, `${g.name(m)} foi solto (+${c}₽)`, 'info'); break; }
     case 'stone': {
       const m = mine(G, body.id); if (!(p.items.stone > 0)) fail('Você não tem Pedra da Evolução.');
-      const ev = (await D.evos(m.species)).filter((e: any) => !e.lvl); if (!ev.length) fail('Esse Pokémon não evolui com pedra.');
+      const ev = (await D.evos(m.species, g.maxDex(p))).filter((e: any) => !e.lvl); if (!ev.length) fail('Esse Pokémon não evolui com pedra.');
       const to = ev[E.rnd(0, ev.length - 1)].to, old = g.name(m); await D.species(to); m.species = to; await g.prep(m); m.hp = m.max; p.caught[to] = 1; p.seen[to] = 1; p.items.stone--; g.event(G, `${old} evoluiu para ${g.name(m)}!`, 'evo'); break;
     }
     case 'dcPut': { B(G, 1, 'A creche'); const m = mine(G, body.id); if (m.loc === 'dc') break; const dc = G.mons.filter((x: any) => x.loc === 'dc'); if (dc.length >= 2) fail('A creche já tem dois Pokémon.');
@@ -149,7 +149,7 @@ async function handle(uid: string, body: any) {
       extra.battle = { title: `Você vs ${op.name}`, win: res.win, log: res.log, elo: d }; break;
     }
     case 'raid': {
-      B(G, 8, 'A raid'); const R = E.RAIDS.find(x => x.k === body.k); if (!R) fail('Raid inválida.'); if (g.badges(p) < R.b) fail(`Essa raid precisa de ${R.b} insígnias.`);
+      if (g.regionBadges(p, 'kanto') < 8) fail('As raids abrem com as 8 insígnias de Kanto.'); const R = E.RAIDS.find(x => x.k === body.k); if (!R) fail('Raid inválida.');
       if (!(p.items.ticket > 0)) fail('Você não tem Ticket de Raid.'); p.items.ticket--;
       const res = await g.raidFight(G, R);
       const c = res.beat ? 150 * R.tier : 30 * R.tier, fr = res.beat && Math.random() < .3; p.coins += c; if (fr) p.frag++;
@@ -157,6 +157,25 @@ async function handle(uid: string, body: any) {
       g.event(G, `Raid de ${E.cap(R.k)}: ${res.beat ? 'vitória' : 'derrota'}. +${c}₽${fr ? ' +1 Fragmento' : ''}${knot ? ' · LAÇO DO DESTINO!' : ''}`, knot ? 'shiny' : res.beat ? 'win' : 'lose');
       extra.battle = { title: res.title, win: res.win, log: res.log }; break;
     }
+    case 'hunt': {
+      const sp = body.species == null ? null : Math.round(+body.species);
+      if (sp !== null && !(sp >= 1 && sp <= g.maxDex(p) && p.caught[sp])) fail('Você só pode caçar espécies que já capturou.');
+      if (sp !== p.hunt) p.chain = 0; p.hunt = sp; g.event(G, sp ? 'Corrente de captura iniciada.' : 'Caça de corrente encerrada.', 'info'); break;
+    }
+    case 'safari': {
+      B(G, 2, 'A Zona Safari'); if (!E.isWeekend(Date.now())) fail('A Zona Safari só abre aos sábados e domingos.'); if (p.zone === 'safari') fail('Você já está na Safari.');
+      if (p.coins < E.SAFARI_COST) fail(`A entrada custa ${E.SAFARI_COST}₽.`); p.coins -= E.SAFARI_COST; p.zone = 'safari'; p.safari = E.SAFARI_BALLS; p.scene = null;
+      g.event(G, `Entrou na Zona Safari com ${E.SAFARI_BALLS} Bolas Safari (−${E.SAFARI_COST}₽)`, 'shop'); break;
+    }
+    case 'safariLeave': { p.zone = null; p.safari = 0; p.scene = null; break; }
+    case 'wonder': {
+      B(G, 2, 'A troca surpresa'); const m = mine(G, body.id); if (m.loc === 'dc') fail('Tire da creche antes.'); if (m.loc === 'team' && teamOf(G).length <= 1) fail('Deixe pelo menos 1 no time.'); if ((G.prof.defense || []).includes(m.id)) fail('Tire do time de PvP antes.');
+      const { data: pend } = await db.from('wonder').select('id').eq('owner', uid).eq('status', 'open'); if (pend && pend.length >= 3) fail('Você já tem 3 Pokémon esperando na troca surpresa.');
+      const snap = g.view(m); m.loc = 'trade'; reorder(G); await save(G); G.saved = true;
+      const { data: got, error } = await db.rpc('wonder_trade', { p_uid: uid, p_pid: m.id, p_name: p.name, p_snap: snap }); if (error) fail(error.message);
+      extra.wonder = got ? { got, gave: snap } : { waiting: snap }; break;
+    }
+    case 'wonderCancel': { await save(G); G.saved = true; const { error } = await db.rpc('wonder_cancel', { p_uid: uid, p_id: Number(body.wid) }); if (error) fail(error.message); break; }
     case 'fragTicket': { if (p.frag < E.FRAG_PER_TICKET) fail(`Precisa de ${E.FRAG_PER_TICKET} fragmentos.`); p.frag -= E.FRAG_PER_TICKET; p.items.ticket = (p.items.ticket || 0) + 1; g.event(G, `Trocou ${E.FRAG_PER_TICKET} fragmentos por 1 Ticket de Raid`, 'shop'); break; }
     case 'list': {
       B(G, 2, 'O mercado'); const m = mine(G, body.id), price = Math.round(+body.price);
@@ -201,7 +220,7 @@ async function handle(uid: string, body: any) {
       if (last && last[0] && Date.now() - new Date(last[0].at).getTime() < 1500) fail('Calma, uma mensagem por vez.');
       await db.from('chat').insert({ user_id: uid, name: p.name, text }); break;
     }
-    case 'dex': { const out: any = {}; for (let i = 1; i <= E.MAXDEX; i++) { const d: any = MEM.get('mon:' + i); if (d) out[i] = { n: E.cap(d.n), t: d.t }; } extra.dex = out; break; }
+    case 'dex': { const out: any = {}; for (let i = 1; i <= 251; i++) { const d: any = MEM.get('mon:' + i); if (d) out[i] = { n: E.cap(d.n), t: d.t }; } extra.dex = out; break; }
     default: fail('Ação desconhecida.');
   }
   if (!G.saved) await save(G);

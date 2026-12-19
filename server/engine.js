@@ -1,5 +1,11 @@
 // Pokemoon — motor do jogo (roda no servidor). JS puro, funciona em Deno e Node.
-export const MAXDEX = 151, BASE_SHINY = 4096;
+export const MAXDEX = 251, BASE_SHINY = 4096;
+export const SAFARI_COST = 500, SAFARI_BALLS = 30;
+// horário de Brasília (UTC-3): noite das 18h às 6h; Safari aos sábados e domingos
+export const brt = t => new Date(t - 3 * 3600e3);
+export const isNight = t => { const h = brt(t).getUTCHours(); return h >= 18 || h < 6; };
+export const isWeekend = t => { const d = brt(t).getUTCDay(); return d === 0 || d === 6; };
+export const SAFARI = { n: 'Zona Safari', th: 'safari', min: 22, max: 30, pool: [[115, 1], [128, 2], [113, 1], [123, 2], [127, 2], [102, 4], [111, 4], [30, 4], [33, 4], [84, 4], [147, 1]] };
 export const ENC_MS = 8000, OFFLINE_CAP = 8 * 3600e3, REST_MS = 20000;
 export const CATCH_HP = 0.3, CATCH_DIFF = 0.55, FLEE = 0.12, FRAG_DROP = 0.03;
 export const EGG_FEE = 200, LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, INCUB = 4, FRAG_COST = 10;
@@ -21,18 +27,30 @@ export const ITEMS = {
 };
 
 export const CITIES = [
-  { n: 'Pewter', badge: 'Insígnia Pedra', routes: [
-    { n: 'Rota 1', th: 'campo', min: 2, max: 5, c: [16, 19], r: [], tr: { n: 'Jovem Tiago', t: [[19, 4], [16, 5]] } },
-    { n: 'Rota 22', th: 'campo', min: 3, max: 5, c: [19, 21, 29, 32], r: [56], tr: { n: 'Rival', rival: 1 } },
-    { n: 'Rota 2', th: 'campo', min: 3, max: 6, c: [16, 19, 10, 13], r: [], tr: { n: 'Caçador de Insetos Rui', t: [[10, 7], [13, 7]] } },
-    { n: 'Floresta de Viridian', th: 'floresta', min: 4, max: 7, c: [10, 13, 11, 14], r: [25], tr: { n: 'Caçador de Insetos Davi', t: [[11, 9], [14, 9], [10, 9]] } }],
+  { n: 'Pewter', reg: 'kanto', badge: 'Insígnia Pedra', routes: [
+    { n: 'Rota 1', th: 'campo', min: 2, max: 5, c: [16, 19], r: [], nt: [43], tr: { n: 'Jovem Tiago', t: [[19, 4], [16, 5]] } },
+    { n: 'Rota 22', th: 'campo', min: 3, max: 5, c: [19, 21, 29, 32], r: [56], nt: [43], tr: { n: 'Rival', rival: 1 } },
+    { n: 'Rota 2', th: 'campo', min: 3, max: 6, c: [16, 19, 10, 13], r: [], nt: [48], tr: { n: 'Caçador de Insetos Rui', t: [[10, 7], [13, 7]] } },
+    { n: 'Floresta de Viridian', th: 'floresta', min: 4, max: 7, c: [10, 13, 11, 14], r: [25], nt: [48], tr: { n: 'Caçador de Insetos Davi', t: [[11, 9], [14, 9], [10, 9]] } }],
     gym: { tr: [{ n: 'Campista Léo', t: [[50, 11], [27, 11]] }], leader: { n: 'Líder Brock', t: [[74, 12], [95, 14]], iv: 20 }, reward: { great: 10, coins: 1000 }, item: 'ever' } },
-  { n: 'Cerulean', badge: 'Insígnia Cascata', routes: [
-    { n: 'Rota 3', th: 'montanha', min: 6, max: 12, c: [21, 39, 23, 56], r: [27], tr: { n: 'Jovem Caio', t: [[21, 11], [19, 11], [23, 12]] } },
-    { n: 'Mt. Moon', th: 'caverna', min: 8, max: 12, c: [41, 74, 46], r: [35], tr: { n: 'Recruta Rocket', t: [[19, 13], [41, 13], [23, 14]] } },
-    { n: 'Rota 4', th: 'montanha', min: 9, max: 13, c: [19, 21, 23, 56], r: [], tr: { n: 'Rival', rival: 2 } },
-    { n: 'Rotas 24 e 25', th: 'campo', min: 10, max: 15, c: [43, 69, 16, 48], r: [63], tr: { n: 'Montanhista Beto', t: [[74, 16], [66, 16], [95, 17]] } }],
+  { n: 'Cerulean', reg: 'kanto', badge: 'Insígnia Cascata', routes: [
+    { n: 'Rota 3', th: 'montanha', min: 6, max: 12, c: [21, 39, 23, 56], r: [27], nt: [41], tr: { n: 'Jovem Caio', t: [[21, 11], [19, 11], [23, 12]] } },
+    { n: 'Mt. Moon', th: 'caverna', min: 8, max: 12, c: [41, 74, 46], r: [35], nt: [35], tr: { n: 'Recruta Rocket', t: [[19, 13], [41, 13], [23, 14]] } },
+    { n: 'Rota 4', th: 'montanha', min: 9, max: 13, c: [19, 21, 23, 56], r: [], nt: [41], tr: { n: 'Rival', rival: 2 } },
+    { n: 'Rotas 24 e 25', th: 'campo', min: 10, max: 15, c: [43, 69, 16, 48], r: [63], nt: [41], tr: { n: 'Montanhista Beto', t: [[74, 16], [66, 16], [95, 17]] } }],
     gym: { tr: [{ n: 'Nadadora Lia', t: [[116, 17], [90, 17]] }, { n: 'Pescador Zé', t: [[118, 18], [60, 18]] }], leader: { n: 'Líder Misty', t: [[120, 19], [121, 22]], iv: 22 }, reward: { ultra: 5, stone: 1, coins: 2000 } } },
+  { n: 'Violet', reg: 'johto', badge: 'Insígnia Zéfiro', routes: [
+    { n: 'Rota 29', th: 'campo', min: 16, max: 20, c: [16, 161, 19], r: [], nt: [163], tr: { n: 'Jovem Joel', t: [[161, 19], [16, 20]] } },
+    { n: 'Rota 30', th: 'floresta', min: 17, max: 21, c: [10, 13, 165, 16], r: [], nt: [167, 163], tr: { n: 'Caçador de Insetos Wade', t: [[11, 20], [14, 20], [165, 21]] } },
+    { n: 'Rota 31', th: 'campo', min: 18, max: 22, c: [69, 16, 19, 10], r: [], nt: [92, 163], tr: { n: 'Jovem Mikey', t: [[19, 21], [16, 21], [161, 22]] } },
+    { n: 'Caverna Escura', th: 'caverna', min: 19, max: 23, c: [41, 74], r: [206], nt: [], tr: { n: 'Montanhista Rui', t: [[74, 22], [95, 23]] } }],
+    gym: { tr: [{ n: 'Passarinheiro Hal', t: [[16, 23], [21, 23]] }], leader: { n: 'Líder Falkner', t: [[16, 25], [17, 27]], iv: 22 }, reward: { great: 10, coins: 3000 } } },
+  { n: 'Azalea', reg: 'johto', badge: 'Insígnia Colmeia', routes: [
+    { n: 'Rota 32', th: 'campo', min: 22, max: 26, c: [179, 187, 23, 16], r: [194], nt: [163], tr: { n: 'Pescador Ralph', t: [[129, 25], [118, 25], [60, 26]] } },
+    { n: 'Caverna União', th: 'caverna', min: 23, max: 27, c: [41, 74, 95, 27], r: [194], nt: [], tr: { n: 'Montanhista Russel', t: [[74, 26], [74, 26], [95, 27]] } },
+    { n: 'Rota 33', th: 'montanha', min: 24, max: 28, c: [21, 23, 187, 74], r: [190], nt: [41], tr: { n: 'Montanhista Anthony', t: [[74, 27], [66, 28]] } },
+    { n: 'Floresta Ilex', th: 'floresta', min: 25, max: 29, c: [10, 11, 13, 14, 46, 43], r: [204], nt: [167, 163], tr: { n: 'Recruta Rocket', t: [[41, 28], [19, 28], [23, 29]] } }],
+    gym: { tr: [{ n: 'Caçador de Insetos Al', t: [[14, 28], [11, 28]] }, { n: 'Caçador de Insetos Benny', t: [[165, 29], [167, 29]] }], leader: { n: 'Líder Bugsy', t: [[11, 30], [14, 30], [123, 32]], iv: 24 }, reward: { ultra: 10, coins: 4000 } } },
 ];
 CITIES.forEach((c, ci) => c.routes.forEach((r, ri) => { r.ci = ci; r.ri = ri; }));
 export const ROUTES = CITIES.flatMap(c => c.routes);
@@ -80,7 +98,7 @@ export function makeDex(store) {
       walk(d.chain); return out;
     });
   }
-  const evos = async id => ((await chain(id)).evo[id] || []).filter(e => e.to <= MAXDEX);
+  const evos = async (id, max = 151) => ((await chain(id)).evo[id] || []).filter(e => e.to <= max);
   const mv = n => cached('mv:' + n, 'move/' + n, d => ({ p: d.power || 0, t: d.type.name, c: d.damage_class.name, a: d.accuracy || 100 }));
   const TACKLE = { p: 40, t: 'normal', c: 'physical', a: 100 };
   async function move(n) { if (n === 'tackle') return TACKLE; try { return await mv(n); } catch { return TACKLE; } }
@@ -159,8 +177,17 @@ export function makeGame(D) {
   const badges = p => Object.keys(p.beat).filter(k => k[0] === 'g').length;
   const beat = (p, k) => p.beat[k] || 0;
   const kanto = p => Object.keys(p.caught).filter(i => +i <= 151).length;
-  const rolls = p => kanto(p) >= 151 ? 3 : 1;
-  const unlocked = (p, gi) => { if (gi === 0) return true; const R = ROUTES[gi]; if (!R) return false; return R.ri === 0 ? !!beat(p, 'g' + (R.ci - 1)) : !!beat(p, 'r' + (gi - 1)); };
+  const johto = p => Object.keys(p.caught).filter(i => +i > 151 && +i <= 251).length;
+  const johtoOpen = p => CITIES.some((c, ci) => c.reg === 'johto' && unlocked(p, ROUTES.find(r => r.ci === ci).gi));
+  const maxDex = p => johtoOpen(p) ? 251 : 151;
+  const regionBadges = (p, reg) => CITIES.filter((c, ci) => c.reg === reg && p.beat['g' + ci]).length;
+  const rolls = p => 1 + (kanto(p) >= 151 ? 2 : 0) + (johto(p) >= 100 ? 2 : 0);
+  const chainBonus = (p, sp) => p.hunt && p.hunt === sp ? (p.chain >= 31 ? 3 : p.chain >= 21 ? 2 : p.chain >= 11 ? 1 : 0) : 0;
+  const unlocked = (p, gi) => { if (gi === 0) return true; const R = ROUTES[gi]; if (!R) return false;
+    if (R.ri > 0) return !!beat(p, 'r' + (gi - 1));
+    const prev = CITIES[R.ci - 1], cur = CITIES[R.ci];
+    if (prev.reg !== cur.reg) return !!beat(p, 'champ_' + prev.reg); // nova região: só depois de ser campeão da anterior
+    return !!beat(p, 'g' + (R.ci - 1)); };
   const commonsDone = (p, gi) => ROUTES[gi].c.every(id => p.caught[id]);
   const gymOpen = (p, ci) => ROUTES.filter(r => r.ci === ci).every(r => beat(p, 'r' + r.gi));
   const team = G => G.mons.filter(m => m.loc === 'team').sort((a, b) => a.pos - b.pos);
@@ -175,6 +202,7 @@ export function makeGame(D) {
   }
   function wantCatch(p, w, isLeg) {
     if (!ballCount(p)) return false; if (w.sh || isLeg) return true;
+    if (p.hunt) return w.species === p.hunt;
     const f = p.filter; if (!f.on) return false; if (f.todos) return true;
     return (f.novos && !p.caught[w.species]) || (f.iv > 0 && ivp(w) >= f.iv) || (f.raros && ROUTES[p.route].r.includes(w.species)) || (f.nat >= 0 && w.nat === f.nat);
   }
@@ -188,7 +216,7 @@ export function makeGame(D) {
   async function gainXp(G, m, x) {
     m.xp += x; const from = m.lv; while (m.xp >= need(m.lv + 1) && m.lv < 100) m.lv++;
     if (m.lv === from) return; await learn(G, m, from);
-    const ev = (await D.evos(m.species)).find(e => e.lvl && m.lv >= e.lvl);
+    const ev = (await D.evos(m.species, maxDex(G.p))).find(e => e.lvl && m.lv >= e.lvl);
     if (ev) { const old = name(m); await D.species(ev.to); m.species = ev.to; await prep(m); G.p.caught[m.species] = 1; G.p.seen[m.species] = 1; event(G, `${old} evoluiu para ${name(m)}!`, 'evo'); }
     const mx = stats(m)[0]; m.hp = Math.min(mx, m.hp + (mx - m.max)); m.max = mx;
   }
@@ -206,8 +234,11 @@ export function makeGame(D) {
     return { res: 'miss', ball: b.n };
   }
   async function encounter(G, t, record) {
-    const p = G.p, r = ROUTES[p.route], pool = [...r.c.flatMap(i => Array(8).fill(i)), ...r.r];
-    const w = await newMon(pool[rnd(0, pool.length - 1)], rnd(r.min, r.max), { rolls: rolls(p) });
+    const p = G.p;
+    if (p.zone === 'safari') return safariEnc(G, t, record);
+    const r = ROUTES[p.route], night = isNight(t), pool = [...r.c.flatMap(i => Array(8).fill(i)), ...(night ? (r.nt || []).flatMap(i => Array(6).fill(i)) : []), ...r.r];
+    const sp0 = pool[rnd(0, pool.length - 1)];
+    const w = await newMon(sp0, rnd(r.min, r.max), { rolls: rolls(p) + chainBonus(p, sp0) });
     await loadMoves([w]); p.seen[w.species] = 1;
     const tm = team(G); await loadMoves(tm);
     let want = wantCatch(p, w, false); const fr = record ? [] : null;
@@ -220,8 +251,8 @@ export function makeGame(D) {
       if (want && w.hp <= w.max * CATCH_HP) {
         const c = await tryCatch(G, w, false);
         if (c.res === 'noball') { want = false; F('Sem Pokébolas! Compre mais na loja.', L); continue; }
-        if (c.res === 'caught') { F(`${c.ball}… Pegou ${name(w)}! (IV ${ivp(w)}%, ${NAT[w.nat]})`, L); G.sum.caught.push({ s: w.species, sh: w.sh, iv: ivp(w) }); break; }
-        if (c.res === 'fled') { F(`${c.ball}… ${name(w)} escapou e fugiu!`, L); break; }
+        if (c.res === 'caught') { if (p.hunt === w.species) p.chain = (p.chain || 0) + 1; F(`${c.ball}… Pegou ${name(w)}! (IV ${ivp(w)}%, ${NAT[w.nat]})${p.hunt === w.species ? ' · Corrente ×' + p.chain : ''}`, L); G.sum.caught.push({ s: w.species, sh: w.sh, iv: ivp(w) }); break; }
+        if (c.res === 'fled') { let x = ''; if (p.hunt === w.species && p.chain) { x = ` A corrente de ${p.chain} quebrou!`; event(G, `A corrente de ${name(w)} quebrou em ${p.chain}.`, 'lose'); p.chain = 0; } F(`${c.ball}… ${name(w)} escapou e fugiu!${x}`, L); break; }
         F(`${c.ball}… ${name(w)} escapou!`, L);
       }
       const h = attack(L, w); w.hp = Math.max(want ? 1 : 0, w.hp - h.dmg); F(`${name(L)} usou ${cap(h.mv)}.${effTxt(h)}`, L);
@@ -236,7 +267,25 @@ export function makeGame(D) {
       F(L.hp <= 0 ? `${name(w)} usou ${cap(rr.mv)}. ${name(L)} desmaiou!` : `${name(w)} usou ${cap(rr.mv)}.${effTxt(rr)}`, L);
     }
     for (const m of tm) if (m.hp > 0) m.hp = Math.min(m.max, m.hp + Math.ceil(m.max * .08));
-    if (fr) p.scene = { at: t, route: p.route, frames: fr };
+    if (fr) p.scene = { at: t, route: p.route, night: isNight(t), frames: fr };
+  }
+  async function safariEnc(G, t, record) {
+    const p = G.p, bag = SAFARI.pool.flatMap(([i, w]) => Array(w).fill(i)), sp0 = bag[rnd(0, bag.length - 1)];
+    const w = await newMon(sp0, rnd(SAFARI.min, SAFARI.max), { rolls: rolls(p) + chainBonus(p, sp0) }); p.seen[w.species] = 1;
+    const fr = record ? [] : null, F = txt => fr && fr.push({ t: txt, w: snap(w), p: null });
+    F(w.sh ? `✨ Um ${name(w)} SHINY apareceu na Safari! ✨` : `Um ${name(w)} selvagem (Nv ${w.lv}) apareceu na Safari!`);
+    const cr = (await D.species(w.species)).cr;
+    for (let k = 0; k < 3 && p.safari > 0; k++) {
+      p.safari--;
+      if (Math.random() < Math.min(.9, cr / 255 * .8 + .03)) { const m = { ...w }; addMon(G, m); p.stats.caught++; G.sum.caught.push({ s: m.species, sh: m.sh, iv: ivp(m) });
+        if (p.hunt === m.species) p.chain = (p.chain || 0) + 1;
+        event(G, `${p.name} pegou ${m.sh ? 'um ' + name(m) + ' SHINY ✨' : name(m)} na Zona Safari (IV ${ivp(m)}%)`, m.sh ? 'shiny' : 'catch', m.sh || ivp(m) === 100 ? m : null);
+        F(`Bola Safari… Pegou ${name(w)}! (IV ${ivp(w)}%) · ${p.safari} bolas restantes`); break; }
+      if (Math.random() < .2) { F(`Bola Safari… ${name(w)} fugiu! · ${p.safari} bolas restantes`); break; }
+      F(`Bola Safari… ${name(w)} escapou! · ${p.safari} bolas restantes`);
+    }
+    if (p.safari <= 0 || !isWeekend(t)) { p.zone = null; p.safari = 0; event(G, 'Acabou a sua visita à Zona Safari.', 'info'); F('Acabou a visita à Zona Safari. Voltando pra rota…'); }
+    if (fr) p.scene = { at: t, route: -1, night: isNight(t), frames: fr };
   }
 
   /* ---- creche ---- */
@@ -253,7 +302,7 @@ export function makeGame(D) {
   }
   async function makeEgg(G, a, b, at) {
     const mom = a.species === 132 ? b : b.species === 132 ? a : (a.g === 'F' ? a : b), ch = await D.chain(mom.species);
-    let sp = ch.fam.find(i => i <= MAXDEX) || mom.species; if (sp === 29 || sp === 32) sp = Math.random() < .5 ? 29 : 32;
+    let sp = ch.fam.find(i => i <= maxDex(G.p)) || mom.species; if (sp === 29 || sp === 32) sp = Math.random() < .5 ? 29 : 32;
     const iv = Array.from({ length: 6 }, () => rnd(0, 31)), k = G.p.items.knot ? 5 : 3, src = [a, b];
     [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5).slice(0, k).forEach(j => { iv[j] = src[rnd(0, 1)].iv[j]; });
     const masuda = a.ot !== b.ot;
@@ -396,9 +445,9 @@ export function makeGame(D) {
   }
   async function viewAsync(m) { await prep(m); await loadMoves([m]); return view(m); }
   function journey(p) {
-    return CITIES.map((c, ci) => ({ n: c.n, badge: c.badge, beat: beat(p, 'g' + ci), gymOpen: gymOpen(p, ci),
+    return CITIES.map((c, ci) => ({ n: c.n, reg: c.reg, badge: c.badge, beat: beat(p, 'g' + ci), gymOpen: gymOpen(p, ci),
       gym: { tr: c.gym.tr.map(t => t.n), leader: c.gym.leader.n },
-      routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
+      routes: c.routes.map(r => ({ gi: r.gi, n: r.n, th: r.th, min: r.min, max: r.max, c: r.c, r: r.r, nt: r.nt || [], tr: trainerDef(p, r.gi).n, open: unlocked(p, r.gi), beat: beat(p, 'r' + r.gi), ready: commonsDone(p, r.gi) })) }));
   }
-  return { newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
+  return { newMon, prep, prepAll, stats, ivp, pdp, name, view, viewAsync, sim, sync, newState, badges, kanto, johto, johtoOpen, maxDex, regionBadges, team, addMon, event, canBreed, fightRoute, fightGym, legend, pvp, raidFight, journey, unlocked, loadMoves, mvCache, wantCatch };
 }

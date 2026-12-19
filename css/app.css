@@ -196,6 +196,11 @@ nav.bottom svg{width:24px;height:24px}
 .oauth svg{width:20px;height:20px}
 .or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:14px 0 4px}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
 .starters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+/* noite e safari */
+.scene.noite::after{content:'';position:absolute;inset:0;background:linear-gradient(rgba(10,14,50,.55),rgba(20,10,60,.35));pointer-events:none;z-index:0}
+.scene.noite .box,.scene.noite .rname{z-index:2}.scene.noite .spr{z-index:1}
+.scene.safari{background:radial-gradient(40% 25% at 12% 72%,light-dark(#c9a15a,#5a4526) 0 60%,transparent 61%),radial-gradient(120% 40% at 50% 100%,light-dark(#d9c06a,#5e5228) 0 60%,transparent 61%),radial-gradient(14% 30% at 85% 62%,light-dark(#5f8f3a,#2c4a1e) 0 60%,transparent 61%),linear-gradient(light-dark(#ffcf8a,#3a2a4a),light-dark(#fff1cf,#6b4a3a) 72%)}
+.sp .night{outline:2px dashed light-dark(#6a5898,#a895e0)}.sp .night::before{content:'🌙';position:absolute;top:-6px;left:-4px;font-size:12px}
 /* anúncios */
 .ann{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);translate:-50% -140%;z-index:25;width:min(460px,calc(100vw - 24px));display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:18px;border:3px solid var(--dark);color:#1a1e27;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);cursor:pointer;transition:translate .35s cubic-bezier(.2,1.3,.4,1);background:linear-gradient(120deg,#fff3c4,#ffd84a)}
 .ann.in{translate:-50% 0}
