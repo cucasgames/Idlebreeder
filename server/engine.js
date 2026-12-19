@@ -5,7 +5,7 @@ export const SAFARI_COST = 500, SAFARI_BALLS = 30;
 export const brt = t => new Date(t - 3 * 3600e3);
 export const isNight = t => { const h = brt(t).getUTCHours(); return h >= 18 || h < 6; };
 export const isWeekend = t => { const d = brt(t).getUTCDay(); return d === 0 || d === 6; };
-export const SAFARI = { n: 'Zona Safari', th: 'safari', min: 22, max: 30, pool: [[115, 1], [128, 2], [113, 1], [123, 2], [127, 2], [102, 4], [111, 4], [30, 4], [33, 4], [84, 4], [147, 1]] };
+export const SAFARI = { n: 'Zona Safari', th: 'safari', min: 22, max: 30, pool: [[115, 1], [128, 2], [113, 1], [123, 2], [127, 2], [102, 4], [111, 4], [30, 4], [33, 4], [84, 4], [114, 3], [147, 1]] };
 export const ENC_MS = 8000, OFFLINE_CAP = 8 * 3600e3, REST_MS = 20000;
 export const CATCH_HP = 0.3, CATCH_DIFF = 0.55, FLEE = 0.12, FRAG_DROP = 0.03;
 export const EGG_FEE = 200, LAY_MS = 5 * 60e3, HATCH_MS = 20 * 60e3, INCUB = 4, FRAG_COST = 10;
@@ -35,14 +35,14 @@ export const CITIES = [
     gym: { tr: [{ n: 'Campista Léo', t: [[50, 11], [27, 11]] }], leader: { n: 'Líder Brock', t: [[74, 12], [95, 14]], iv: 20 }, reward: { great: 10, coins: 1000 }, item: 'ever' } },
   { n: 'Cerulean', reg: 'kanto', badge: 'Insígnia Cascata', routes: [
     { n: 'Rota 3', th: 'montanha', min: 6, max: 12, c: [21, 39, 23, 56], r: [27], nt: [41], tr: { n: 'Jovem Caio', t: [[21, 11], [19, 11], [23, 12]] } },
-    { n: 'Mt. Moon', th: 'caverna', min: 8, max: 12, c: [41, 74, 46], r: [35], nt: [35], tr: { n: 'Recruta Rocket', t: [[19, 13], [41, 13], [23, 14]] } },
+    { n: 'Mt. Moon', th: 'caverna', min: 8, max: 12, c: [41, 74, 46], r: [35, 138, 140], nt: [35], tr: { n: 'Recruta Rocket', t: [[19, 13], [41, 13], [23, 14]] } },
     { n: 'Rota 4', th: 'montanha', min: 9, max: 13, c: [19, 21, 23, 56], r: [], nt: [41], tr: { n: 'Rival', rival: 2 } },
     { n: 'Rotas 24 e 25', th: 'campo', min: 10, max: 15, c: [43, 69, 16, 48], r: [63], nt: [41], tr: { n: 'Montanhista Beto', t: [[74, 16], [66, 16], [95, 17]] } }],
     gym: { tr: [{ n: 'Nadadora Lia', t: [[116, 17], [90, 17]] }, { n: 'Pescador Zé', t: [[118, 18], [60, 18]] }], leader: { n: 'Líder Misty', t: [[120, 19], [121, 22]], iv: 22 }, reward: { ultra: 5, stone: 1, coins: 2000 } } },
   { n: 'Vermilion', reg: 'kanto', badge: 'Insígnia Trovão', routes: [
     { n: 'Rota 5', th: 'campo', min: 13, max: 16, c: [16, 52, 43, 69], r: [], nt: [52], tr: { n: 'Jovem Lucas', t: [[52, 16], [43, 16]] } },
     { n: 'Rota 6', th: 'campo', min: 14, max: 17, c: [16, 52, 43, 69], r: [54], nt: [54], tr: { n: 'Campista Ricardo', t: [[54, 17], [69, 17]] } },
-    { n: 'Rota 11', th: 'campo', min: 15, max: 19, c: [21, 23, 96], r: [], nt: [96], tr: { n: 'Mecânico Bruno', t: [[81, 19], [100, 19]] } },
+    { n: 'Rota 11', th: 'campo', min: 15, max: 19, c: [21, 23, 96], r: [122], nt: [96], tr: { n: 'Mecânico Bruno', t: [[81, 19], [100, 19]] } },
     { n: 'Caverna Diglett', th: 'caverna', min: 15, max: 22, c: [50], r: [51], nt: [], tr: { n: 'Montanhista Jorge', t: [[50, 21], [74, 21], [51, 22]] } }],
     gym: { tr: [{ n: 'Marinheiro Davi', t: [[66, 21], [72, 21]] }, { n: 'Cavalheiro Tom', t: [[100, 22], [25, 22]] }], leader: { n: 'Líder Lt. Surge', t: [[100, 21], [25, 18], [26, 24]], iv: 23 }, reward: { ultra: 5, coins: 3000 } } },
   { n: 'Celadon', reg: 'kanto', badge: 'Insígnia Arco-Íris', routes: [
@@ -52,18 +52,18 @@ export const CITIES = [
     { n: 'Rotas 7 e 8', th: 'campo', min: 18, max: 22, c: [52, 58, 37, 16], r: [133], nt: [52], tr: { n: 'Jovem Marcos', t: [[58, 22], [37, 22]] } }],
     gym: { tr: [{ n: 'Garota Lívia', t: [[43, 24], [69, 24]] }, { n: 'Beldade Sara', t: [[44, 26], [70, 26]] }], leader: { n: 'Líder Erika', t: [[71, 29], [114, 24], [45, 29]], iv: 24 }, reward: { stone: 2, coins: 4000 } } },
   { n: 'Fuchsia', reg: 'kanto', badge: 'Insígnia Alma', routes: [
-    { n: 'Rotas 12 e 13', th: 'campo', min: 22, max: 27, c: [43, 69, 48, 17], r: [132], nt: [48], tr: { n: 'Pescador Ned', t: [[118, 26], [60, 26], [129, 27]] } },
-    { n: 'Rotas 14 e 15', th: 'campo', min: 24, max: 29, c: [44, 70, 49, 17], r: [132], nt: [49], tr: { n: 'Motoqueiro Jaime', t: [[109, 28], [88, 28]] } },
+    { n: 'Rotas 12 e 13', th: 'campo', min: 22, max: 27, c: [43, 69, 48, 17], r: [132, 83], nt: [48], tr: { n: 'Pescador Ned', t: [[118, 26], [60, 26], [129, 27]] } },
+    { n: 'Rotas 14 e 15', th: 'campo', min: 24, max: 29, c: [44, 70, 49, 17], r: [132, 108], nt: [49], tr: { n: 'Motoqueiro Jaime', t: [[109, 28], [88, 28]] } },
     { n: 'Pista de Ciclismo', th: 'campo', min: 24, max: 29, c: [19, 20, 21, 22, 84], r: [], nt: [20], tr: { n: 'Motoqueiro Lauro', t: [[109, 29], [109, 29], [110, 30]] } }],
     gym: { tr: [{ n: 'Malabarista Kirk', t: [[96, 34], [97, 36]] }], leader: { n: 'Líder Koga', t: [[109, 37], [89, 39], [109, 37], [110, 43]], iv: 25 }, reward: { ultra: 10, coins: 5000 } } },
   { n: 'Saffron', reg: 'kanto', badge: 'Insígnia Pântano', routes: [
-    { n: 'Rotas 19 e 20', th: 'mar', min: 25, max: 35, c: [72, 116, 118, 120], r: [90], nt: [72], tr: { n: 'Nadador Luís', t: [[72, 33], [116, 33], [121, 34]] } },
+    { n: 'Rotas 19 e 20', th: 'mar', min: 25, max: 35, c: [72, 116, 118, 120], r: [90, 98], nt: [72], tr: { n: 'Nadador Luís', t: [[72, 33], [116, 33], [121, 34]] } },
     { n: 'Ilhas Seafoam', th: 'caverna', min: 30, max: 36, c: [86, 79, 41, 42], r: [87], nt: [42], tr: { n: 'Mergulhador Teo', t: [[86, 35], [79, 35], [87, 36]] } },
-    { n: 'Silph Co.', th: 'arena', min: 28, max: 35, c: [81, 100], r: [137], nt: [], tr: { n: 'Recruta Rocket', t: [[24, 33], [110, 33], [42, 34]] } }],
+    { n: 'Silph Co.', th: 'arena', min: 28, max: 35, c: [81, 100], r: [137, 106, 107], nt: [], tr: { n: 'Recruta Rocket', t: [[24, 33], [110, 33], [42, 34]] } }],
     gym: { tr: [{ n: 'Paranormal Jonas', t: [[64, 38], [96, 38]] }], leader: { n: 'Líder Sabrina', t: [[64, 38], [122, 37], [49, 38], [65, 43]], iv: 26 }, reward: { ultra: 10, coins: 6000 } } },
   { n: 'Cinnabar', reg: 'kanto', badge: 'Insígnia Vulcão', routes: [
     { n: 'Rota 21', th: 'mar', min: 30, max: 36, c: [72, 73, 116, 118, 119], r: [131], nt: [73], tr: { n: 'Pescador Hugo', t: [[119, 37], [73, 37], [130, 38]] } },
-    { n: 'Mansão Pokémon', th: 'caverna', min: 32, max: 38, c: [58, 77, 88, 109], r: [132, 126], nt: [88], tr: { n: 'Cientista Ivo', t: [[88, 38], [109, 38], [101, 39]] } }],
+    { n: 'Mansão Pokémon', th: 'caverna', min: 32, max: 38, c: [58, 77, 88, 109], r: [132, 126, 142], nt: [88], tr: { n: 'Cientista Ivo', t: [[88, 38], [109, 38], [101, 39]] } }],
     gym: { tr: [{ n: 'Nerd Erik', t: [[58, 41], [77, 41], [78, 42]] }], leader: { n: 'Líder Blaine', t: [[58, 42], [77, 40], [78, 42], [59, 47]], iv: 27 }, reward: { ultra: 15, coins: 7000 } } },
   { n: 'Viridian', reg: 'kanto', badge: 'Insígnia Terra', routes: [
     { n: 'Usina Abandonada', th: 'caverna', min: 32, max: 38, c: [81, 82, 100, 101, 25], r: [125], nt: [], tr: { n: 'Cientista Rui', t: [[82, 40], [101, 40], [125, 41]] } },
@@ -77,14 +77,53 @@ export const CITIES = [
     { n: 'Rota 29', th: 'campo', min: 16, max: 20, c: [16, 161, 19], r: [], nt: [163], tr: { n: 'Jovem Joel', t: [[161, 19], [16, 20]] } },
     { n: 'Rota 30', th: 'floresta', min: 17, max: 21, c: [10, 13, 165, 16], r: [], nt: [167, 163], tr: { n: 'Caçador de Insetos Wade', t: [[11, 20], [14, 20], [165, 21]] } },
     { n: 'Rota 31', th: 'campo', min: 18, max: 22, c: [69, 16, 19, 10], r: [], nt: [92, 163], tr: { n: 'Jovem Mikey', t: [[19, 21], [16, 21], [161, 22]] } },
-    { n: 'Caverna Escura', th: 'caverna', min: 19, max: 23, c: [41, 74], r: [206], nt: [], tr: { n: 'Montanhista Rui', t: [[74, 22], [95, 23]] } }],
+    { n: 'Caverna Escura', th: 'caverna', min: 19, max: 23, c: [41, 74], r: [206, 202], nt: [], tr: { n: 'Montanhista Rui', t: [[74, 22], [95, 23]] } },
+    { n: 'Ruínas de Alph', th: 'caverna', min: 19, max: 24, c: [201, 177], r: [235], nt: [], tr: { n: 'Pesquisador Lauro', t: [[201, 23], [177, 24]] } }],
     gym: { tr: [{ n: 'Passarinheiro Hal', t: [[16, 23], [21, 23]] }], leader: { n: 'Líder Falkner', t: [[16, 25], [17, 27]], iv: 22 }, reward: { great: 10, coins: 3000 } } },
   { n: 'Azalea', reg: 'johto', badge: 'Insígnia Colmeia', routes: [
-    { n: 'Rota 32', th: 'campo', min: 22, max: 26, c: [179, 187, 23, 16], r: [194], nt: [163], tr: { n: 'Pescador Ralph', t: [[129, 25], [118, 25], [60, 26]] } },
+    { n: 'Rota 32', th: 'campo', min: 22, max: 26, c: [179, 187, 23, 16], r: [194, 211], nt: [163], tr: { n: 'Pescador Ralph', t: [[129, 25], [118, 25], [60, 26]] } },
     { n: 'Caverna União', th: 'caverna', min: 23, max: 27, c: [41, 74, 95, 27], r: [194], nt: [], tr: { n: 'Montanhista Russel', t: [[74, 26], [74, 26], [95, 27]] } },
-    { n: 'Rota 33', th: 'montanha', min: 24, max: 28, c: [21, 23, 187, 74], r: [190], nt: [41], tr: { n: 'Montanhista Anthony', t: [[74, 27], [66, 28]] } },
+    { n: 'Rota 33', th: 'montanha', min: 24, max: 28, c: [21, 23, 187, 74], r: [190, 214], nt: [41], tr: { n: 'Montanhista Anthony', t: [[74, 27], [66, 28]] } },
     { n: 'Floresta Ilex', th: 'floresta', min: 25, max: 29, c: [10, 11, 13, 14, 46, 43], r: [204], nt: [167, 163], tr: { n: 'Recruta Rocket', t: [[41, 28], [19, 28], [23, 29]] } }],
     gym: { tr: [{ n: 'Caçador de Insetos Al', t: [[14, 28], [11, 28]] }, { n: 'Caçador de Insetos Benny', t: [[165, 29], [167, 29]] }], leader: { n: 'Líder Bugsy', t: [[11, 30], [14, 30], [123, 32]], iv: 24 }, reward: { ultra: 10, coins: 4000 } } },
+  { n: 'Goldenrod', reg: 'johto', badge: 'Insígnia Planície', routes: [
+    { n: 'Rota 34', th: 'campo', min: 28, max: 32, c: [63, 96, 19, 16], r: [132], nt: [163], tr: { n: 'Criador Bia', t: [[132, 31], [63, 31]] } },
+    { n: 'Rota 35', th: 'campo', min: 28, max: 33, c: [29, 32, 39, 63, 16], r: [193, 175], nt: [163], tr: { n: 'Policial Rui', t: [[58, 32], [58, 33]] } },
+    { n: 'Parque Nacional', th: 'floresta', min: 29, max: 34, c: [10, 13, 48, 191], r: [123, 127], nt: [167], tr: { n: 'Caçador de Insetos Ed', t: [[48, 33], [123, 34]] } },
+    { n: 'Rota 36', th: 'campo', min: 30, max: 34, c: [58, 37, 69, 209], r: [185], nt: [163, 234], tr: { n: 'Paranormal Mark', t: [[63, 33], [177, 34]] } }],
+    gym: { tr: [{ n: 'Garota Carrie', t: [[35, 32], [39, 32]] }, { n: 'Beldade Vitória', t: [[183, 32], [35, 33]] }], leader: { n: 'Líder Whitney', t: [[35, 34], [241, 36]], iv: 24 }, reward: { great: 15, coins: 5000 } } },
+  { n: 'Ecruteak', reg: 'johto', badge: 'Insígnia Névoa', routes: [
+    { n: 'Rota 37', th: 'campo', min: 32, max: 36, c: [16, 17, 37, 58], r: [], nt: [234, 163], tr: { n: 'Gêmeas Ana e Ane', t: [[37, 35], [58, 35]] } },
+    { n: 'Rota 38', th: 'campo', min: 33, max: 37, c: [20, 53, 161, 162], r: [241, 209], nt: [164, 198], tr: { n: 'Beldade Olívia', t: [[53, 36], [162, 36]] } },
+    { n: 'Rota 39', th: 'campo', min: 33, max: 37, c: [79, 52, 241, 16], r: [], nt: [198], tr: { n: 'Pokéfã Jaime', t: [[241, 36], [79, 37]] } },
+    { n: 'Torre Queimada', th: 'caverna', min: 34, max: 38, c: [19, 92, 109, 88], r: [58], nt: [200], tr: { n: 'Super Nerd Sam', t: [[109, 37], [88, 37], [92, 38]] } }],
+    gym: { tr: [{ n: 'Médium Ping', t: [[92, 36], [93, 37]] }], leader: { n: 'Líder Morty', t: [[92, 38], [93, 40], [93, 40], [94, 42]], iv: 25 }, reward: { ultra: 10, coins: 6000 } } },
+  { n: 'Cianwood', reg: 'johto', badge: 'Insígnia Tempestade', routes: [
+    { n: 'Rotas 40 e 41', th: 'mar', min: 36, max: 42, c: [72, 73, 118, 226], r: [222], nt: [170], tr: { n: 'Nadadora Elaine', t: [[72, 40], [226, 41]] } },
+    { n: 'Redemoinhos', th: 'caverna', min: 38, max: 43, c: [72, 86, 116, 117], r: [87], nt: [170], tr: { n: 'Mergulhador Teo', t: [[86, 42], [117, 42]] } },
+    { n: 'Costa de Cianwood', th: 'mar', min: 38, max: 43, c: [98, 72, 120], r: [213], nt: [171], tr: { n: 'Faixa-Preta Nob', t: [[56, 42], [57, 43]] } }],
+    gym: { tr: [{ n: 'Faixa-Preta Lao', t: [[56, 42], [57, 42]] }], leader: { n: 'Líder Chuck', t: [[57, 42], [62, 45]], iv: 26 }, reward: { ultra: 10, coins: 7000 } } },
+  { n: 'Olivine', reg: 'johto', badge: 'Insígnia Mineral', routes: [
+    { n: 'Rota 42', th: 'montanha', min: 40, max: 46, c: [20, 22, 57, 183], r: [], nt: [228], tr: { n: 'Pokéfã Rafa', t: [[183, 44], [184, 45]] } },
+    { n: 'Monte Mortar', th: 'caverna', min: 40, max: 46, c: [41, 42, 66, 67, 218], r: [236], nt: [], tr: { n: 'Carateca Kiyo', t: [[106, 45], [107, 45], [237, 46]] } },
+    { n: 'Farol de Olivine', th: 'arena', min: 41, max: 46, c: [81, 100, 82], r: [179], nt: [], tr: { n: 'Cavalheiro Preston', t: [[58, 45], [59, 46]] } }],
+    gym: { tr: [{ n: 'Treinadora Elite Mila', t: [[82, 46], [180, 46]] }], leader: { n: 'Líder Jasmine', t: [[81, 46], [81, 46], [208, 50]], iv: 27 }, reward: { ultra: 15, coins: 8000 } } },
+  { n: 'Mahogany', reg: 'johto', badge: 'Insígnia Geleira', routes: [
+    { n: 'Rota 43', th: 'campo', min: 44, max: 48, c: [48, 49, 203, 20], r: [], nt: [163, 198], tr: { n: 'Recruta Rocket', t: [[24, 47], [110, 47], [42, 48]] } },
+    { n: 'Lago da Fúria', th: 'mar', min: 45, max: 50, c: [129, 130, 118, 119], r: [], nt: [], tr: { n: 'Pescador Brian', t: [[130, 49], [119, 49]] } },
+    { n: 'Rota 44', th: 'campo', min: 46, max: 50, c: [70, 114, 55, 203], r: [223], nt: [228], tr: { n: 'Treinador Elite Allen', t: [[70, 49], [114, 49], [55, 50]] } },
+    { n: 'Caminho de Gelo', th: 'caverna', min: 47, max: 52, c: [41, 42, 86, 215, 220, 221], r: [225, 124], nt: [215], tr: { n: 'Esquiador Diana', t: [[86, 50], [220, 51]] } }],
+    gym: { tr: [{ n: 'Esquiador Roger', t: [[86, 48], [87, 49]] }], leader: { n: 'Líder Pryce', t: [[86, 50], [87, 52], [221, 54]], iv: 28 }, reward: { ultra: 15, coins: 9000 } } },
+  { n: 'Blackthorn', reg: 'johto', badge: 'Insígnia Ascendente', routes: [
+    { n: 'Rota 45', th: 'montanha', min: 48, max: 52, c: [74, 75, 207, 231], r: [227, 216], nt: [], tr: { n: 'Montanhista Erik', t: [[75, 51], [207, 52]] } },
+    { n: 'Rota 46', th: 'montanha', min: 48, max: 52, c: [19, 21, 74, 231], r: [], nt: [216], tr: { n: 'Campista Ted', t: [[232, 52], [22, 52]] } },
+    { n: 'Toca do Dragão', th: 'caverna', min: 50, max: 54, c: [147, 129, 60, 61], r: [148], nt: [], tr: { n: 'Domador de Dragões Paul', t: [[147, 53], [148, 54]] } }],
+    gym: { tr: [{ n: 'Domador de Dragões Erick', t: [[147, 52], [148, 54]] }], leader: { n: 'Líder Clair', t: [[148, 54], [148, 54], [148, 54], [230, 58]], iv: 29 }, reward: { ultra: 20, coins: 12000 } } },
+  { n: 'Liga de Johto', reg: 'johto', league: 1, badge: 'Campeão de Johto', routes: [
+    { n: 'Rotas 26 e 27', th: 'montanha', min: 52, max: 58, c: [22, 24, 55, 203], r: [], nt: [198], tr: { n: 'Treinador Elite Jake', t: [[24, 56], [203, 57]] } },
+    { n: 'Estrada Vitória de Johto', th: 'caverna', min: 54, max: 60, c: [75, 95, 67, 105], r: [246], nt: [], tr: { n: 'Treinadora Elite Joyce', t: [[105, 58], [67, 58], [248, 60]] } }],
+    gym: { tr: [{ n: 'Elite 4 Will', t: [[178, 60], [124, 59], [80, 60], [103, 61], [178, 62]] }, { n: 'Elite 4 Koga', t: [[168, 60], [49, 61], [205, 62], [89, 62], [169, 63]] }, { n: 'Elite 4 Bruno', t: [[237, 61], [106, 61], [107, 61], [95, 62], [68, 64]] }, { n: 'Elite 4 Karen', t: [[197, 62], [45, 62], [198, 64], [94, 64], [229, 66]] }],
+      leader: { n: 'Campeão Lance', t: [[130, 64], [149, 65], [149, 65], [149, 66], [6, 66], [142, 65]], iv: 31 }, reward: { ultra: 40, coins: 50000 }, champ: 1 } },
 ];
 CITIES.forEach((c, ci) => c.routes.forEach((r, ri) => { r.ci = ci; r.ri = ri; }));
 export const ROUTES = CITIES.flatMap(c => c.routes);
@@ -96,7 +135,9 @@ export const LEGS = [
   { k: 'mewtwo', n: 'Caverna Cerulean', id: 150, lv: 70, b: 9 }];
 export const RAIDS = [
   { k: 'arcanine', id: 59, lv: 45, b: 8, tier: 2 }, { k: 'gengar', id: 94, lv: 45, b: 8, tier: 2 }, { k: 'lapras', id: 131, lv: 48, b: 8, tier: 3 }, { k: 'gyarados', id: 130, lv: 48, b: 8, tier: 3 }, { k: 'snorlax', id: 143, lv: 50, b: 8, tier: 3 },
-  { k: 'zapdos', id: 145, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'articuno', id: 144, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'moltres', id: 146, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'mewtwo', id: 150, lv: 75, b: 8, tier: 6, leg: 1 }];
+  { k: 'zapdos', id: 145, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'articuno', id: 144, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'moltres', id: 146, lv: 60, b: 8, tier: 5, leg: 1 }, { k: 'mewtwo', id: 150, lv: 75, b: 8, tier: 6, leg: 1 },
+  { k: 'raikou', id: 243, lv: 65, b: 8, reg: 'johto', tier: 5, leg: 1 }, { k: 'entei', id: 244, lv: 65, b: 8, reg: 'johto', tier: 5, leg: 1 }, { k: 'suicune', id: 245, lv: 65, b: 8, reg: 'johto', tier: 5, leg: 1 },
+  { k: 'tyranitar', id: 248, lv: 62, b: 8, reg: 'johto', tier: 4 }, { k: 'lugia', id: 249, lv: 75, b: 8, reg: 'johto', tier: 6, leg: 1 }, { k: 'hooh', id: 250, lv: 75, b: 8, reg: 'johto', tier: 6, leg: 1 }];
 const CNT = { 1: 4, 4: 7, 7: 1 };
 export const STARTERS = [1, 4, 7];
 
@@ -215,7 +256,7 @@ export function makeGame(D) {
   const johtoOpen = p => CITIES.some((c, ci) => c.reg === 'johto' && unlocked(p, ROUTES.find(r => r.ci === ci).gi));
   const maxDex = p => johtoOpen(p) ? 251 : 151;
   const regionBadges = (p, reg) => CITIES.filter((c, ci) => c.reg === reg && p.beat['g' + ci]).length;
-  const rolls = p => 1 + (kanto(p) >= 151 ? 2 : 0) + (johto(p) >= 100 ? 2 : 0);
+  const rolls = p => 1 + (kanto(p) >= 150 ? 2 : 0) + (johto(p) >= 99 ? 2 : 0); // Mew e Celebi são de evento
   // obediência: Pokémon de outra região acima do teto não lutam na Jornada desta região
   const regionOf = p => (CITIES[(ROUTES[p.route] || ROUTES[0]).ci] || CITIES[0]).reg;
   const capFor = (p, reg) => reg === 'kanto' ? 999 : 20 + 10 * regionBadges(p, reg);
@@ -408,7 +449,7 @@ export function makeGame(D) {
     const p = G.p, c = CITIES[ci]; if (!c || !gymOpen(p, ci)) throw new Error('Ginásio fechado.');
     const g = c.gym, n = beat(p, 'g' + ci), plus = n * 10, list = [];
     for (const tr of g.tr) list.push({ n: tr.n, team: await buildT(tr, 15, plus) });
-    const lead = c.league ? { ...g.leader, t: [...g.leader.t, [(CNT[p.starter] || 4) + 2, 65]] } : g.leader;
+    const lead = c.league && /Rival/.test(g.leader.n) ? { ...g.leader, t: [...g.leader.t, [(CNT[p.starter] || 4) + 2, 65]] } : g.leader;
     list.push({ n: g.leader.n, team: await buildT(lead, 20, plus) });
     const res = await chainFight(G, list, c.reg, !!c.league);
     if (res.win === 1) {
@@ -466,7 +507,7 @@ export function makeGame(D) {
     if (!beat && tm.some(m => m.hp > 0)) F(`O tempo acabou e ${name(w)} fugiu.`, tm.find(m => m.hp > 0));
     let caught = null;
     if (beat) {
-      const chance = R.k === 'mewtwo' ? .02 : R.leg ? .03 : .15;
+      const chance = R.tier >= 6 ? .02 : R.leg ? .03 : .15;
       for (let i = 1; i <= 5; i++) {
         if (Math.random() < chance) { const m = { ...w }; m.hp = m.max; addMon(G, m); p.stats.caught++; caught = m;
           const nice = m.sh || R.leg || ivp(m) === 100;

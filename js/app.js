@@ -285,8 +285,8 @@ T.caixa = () => {
 };
 T.dex = () => {
   if (!Object.keys(dexNames).length && !T.dex.asked) { T.dex.asked = 1; api('dex', {}, true).then(r => { if (r.dex) { dexNames = r.dex; renderTab(true); } }); }
-  const c = ST.me.caught, s = ST.me.seen, J = dexReg === 'johto' && ST.me.johtoOpen, a0 = J ? 152 : 1, a1 = J ? 251 : 151, got = J ? ST.me.johto : ST.me.kanto, tot = J ? 100 : 151;
-  let h = `${ST.me.johtoOpen ? `<div class="seg"><button class="sec sm ${!J ? 'on' : ''}" data-dexr="kanto">Kanto</button><button class="sec sm ${J ? 'on' : ''}" data-dexr="johto">Johto</button></div>` : ''}<p class="muted">${J ? 'Johto' : 'Kanto'}: <b>${got}/${tot}</b> capturados${got >= tot ? ' · Shiny Charm ativo (+2/4096)' : ' · complete pra ganhar o Shiny Charm'}</p><div class="bar big xp"><i style="width:${got / tot * 100}%"></i></div><div class="dex">`;
+  const c = ST.me.caught, s = ST.me.seen, J = dexReg === 'johto' && ST.me.johtoOpen, a0 = J ? 152 : 1, a1 = J ? 251 : 151, got = J ? ST.me.johto : ST.me.kanto, tot = J ? 99 : 150;
+  let h = `${ST.me.johtoOpen ? `<div class="seg"><button class="sec sm ${!J ? 'on' : ''}" data-dexr="kanto">Kanto</button><button class="sec sm ${J ? 'on' : ''}" data-dexr="johto">Johto</button></div>` : ''}<p class="muted">${J ? 'Johto' : 'Kanto'}: <b>${got}/${tot}</b> capturados${got >= tot ? ' · Shiny Charm ativo (+2/4096)' : ` · capture ${tot} pra ganhar o Shiny Charm (${J ? 'Celebi' : 'Mew'} é de evento e não conta)`}</p><div class="bar big xp"><i style="width:${got / tot * 100}%"></i></div><div class="dex">`;
   for (let i = a0; i <= a1; i++) { const k = c.includes(i) ? 'c' : s.includes(i) ? 'seen' : 'no'; h += `<div class="${k}"><img src="${spr(i)}" alt="" loading="lazy"><br>#${String(i).padStart(3, '0')}<br><b>${k === 'no' ? '???' : esc(dexNames[i] ? dexNames[i].n : '…')}</b></div>`; }
   return h + '</div>';
 };
@@ -399,7 +399,7 @@ T.raid = () => {
   if (locked(8)) return lockedCard(8, 'Raids');
   const t = ST.me.items.ticket || 0, fr = ST.me.frag;
   const stars = n => '★'.repeat(n);
-  const card = R => `<div class="li"><img src="${spr(R.id)}" alt=""><div class="grow"><b>${esc(dexNames[R.id] ? dexNames[R.id].n : R.k[0].toUpperCase() + R.k.slice(1))} ${R.leg ? '<span class="badge">Lendário</span>' : ''}</b><span class="muted small"><span class="star">${stars(R.tier)}</span> · Nv ${R.lv}${R.open ? '' : ' · precisa de ' + R.b + ' insígnias'}</span></div>${R.open ? `<button class="sm" data-raid="${R.k}" ${t ? '' : 'disabled'}>Enfrentar</button>` : '<span class="muted">🔒</span>'}</div>`;
+  const card = R => `<div class="li"><img src="${spr(R.id)}" alt=""><div class="grow"><b>${esc(dexNames[R.id] ? dexNames[R.id].n : R.k[0].toUpperCase() + R.k.slice(1))} ${R.leg ? '<span class="badge">Lendário</span>' : ''}</b><span class="muted small"><span class="star">${stars(R.tier)}</span> · Nv ${R.lv}${R.open ? '' : ' · precisa das 8 insígnias de ' + (R.reg === 'johto' ? 'Johto' : 'Kanto')}</span></div>${R.open ? `<button class="sm" data-raid="${R.k}" ${t ? '' : 'disabled'}>Enfrentar</button>` : '<span class="muted">🔒</span>'}</div>`;
   return `<div class="card"><div class="spread"><div><h3>Raids</h3><p class="muted" style="margin:4px 0 0">Enfrente um chefe forte com o seu time. Vencendo, você tem 5 Bolas de Raid pra tentar a captura. Shiny na chance normal.</p></div></div>
   <div class="row"><span class="pill">🎟️ ${t} ticket${t === 1 ? '' : 's'}</span><span class="pill">✦ ${fr} fragmentos</span></div>
   <div class="row"><button class="sec sm" id="fragT" ${fr >= FRAG_PER_TICKET ? '' : 'disabled'}>Trocar ${FRAG_PER_TICKET} fragmentos por 1 ticket</button><button class="sec sm" data-tab="loja">Comprar tickets</button></div></div>

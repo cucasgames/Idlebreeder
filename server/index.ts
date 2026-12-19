@@ -65,7 +65,7 @@ async function state(G: any, extra: any = {}) {
   return { ok: true, now: Date.now(), me: { name: p.name, tid: p.tid, coins: p.coins, balls: p.balls, items: p.items, frag: p.frag, route: p.route, filter: p.filter, ball: p.ball, beat: p.beat,
       caught: Object.keys(p.caught).map(Number), seen: Object.keys(p.seen).map(Number), eggs: p.eggs, dcNext: p.dc.next, log: p.log, scene: p.scene, stats: p.stats, legs: p.legs || {}, badges: g.badges(p),
       kanto: g.kanto(p), johto: g.johto(p), johtoOpen: g.johtoOpen(p), elm: p.elm || 0, kantoBadges: g.regionBadges(p, 'kanto'), night: E.isNight(Date.now()), weekend: E.isWeekend(Date.now()), zone: p.zone || null, safari: p.safari || 0, hunt: p.hunt || null, chain: p.chain || 0, rest: p.rest, elo: G.prof.elo, pvp: [G.prof.pvp_w, G.prof.pvp_l], defense: (G.prof.defense || []).filter((id: string) => G.mons.some((m: any) => m.id === id && (m.loc === 'team' || m.loc === 'box'))), raid: p.raid, uid: G.uid },
-    mons: G.mons.map((m: any) => ({ ...g.view(m), obey: g.obeys(p, m, g.regionOf(p)) })), region: g.regionOf(p), cap: g.capFor(p, g.regionOf(p)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, 'kanto') >= R.b })), ...extra };
+    mons: G.mons.map((m: any) => ({ ...g.view(m), obey: g.obeys(p, m, g.regionOf(p)) })), region: g.regionOf(p), cap: g.capFor(p, g.regionOf(p)), journey: g.journey(p), raids: E.RAIDS.map(R => ({ ...R, open: g.regionBadges(p, R.reg || 'kanto') >= R.b })), ...extra };
 }
 
 /* ---------- ações ---------- */
@@ -149,7 +149,7 @@ async function handle(uid: string, body: any) {
       extra.battle = { title: `Você vs ${op.name}`, win: res.win, log: res.log, elo: d }; break;
     }
     case 'raid': {
-      if (g.regionBadges(p, 'kanto') < 8) fail('As raids abrem com as 8 insígnias de Kanto.'); const R = E.RAIDS.find(x => x.k === body.k); if (!R) fail('Raid inválida.');
+      if (g.regionBadges(p, 'kanto') < 8) fail('As raids abrem com as 8 insígnias de Kanto.'); const R = E.RAIDS.find(x => x.k === body.k); if (!R) fail('Raid inválida.'); if (g.regionBadges(p, R.reg || 'kanto') < R.b) fail('Essa raid abre com as 8 insígnias de Johto.');
       if (!(p.items.ticket > 0)) fail('Você não tem Ticket de Raid.'); p.items.ticket--;
       const res = await g.raidFight(G, R);
       const c = res.beat ? 150 * R.tier : 30 * R.tier, fr = res.beat && Math.random() < .3; p.coins += c; if (fr) p.frag++;
